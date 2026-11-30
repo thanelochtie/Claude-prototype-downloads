@@ -1,0 +1,1039 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>Collection Guide V2 · Glazed Earthenware Pottery in Mexico</title>
+<!--
+  COLLECTION GUIDE V2 (Luce Center prototype).
+  Same as V1, except the object photos on the map are circles, and objects
+  sharing a case cluster in a compact, balanced honeycomb.
+  Builds on study-center/index.html and object-explorer/index.html.
+
+  Flow
+  1. Start screen: the study center home (intro, "In this space" guides,
+     search, map with You are here, zoom controls). Search is visual only.
+  2. Pick a guide: the left column slides away, the map frames the guide's
+     cases with object photos, and the Collection Guide card slides in.
+     Every photo opens the object modal.
+  3. Learn more (Glazed Earthenware Pottery in Mexico only): the experience.
+     No sections: the steps run as one sequence (1 of 15 … Next); the last
+     step is only the QR code and "Scan to read the full article".
+     Each section opens straight on its dialogues (1 of 3 ... Next). Every
+     section shows the same objects. Step 1 highlights all of them in place
+     (same size and position as the guide overview, so Learn more doesn't
+     move anything); later steps enlarge the objects that dialogue discusses. Only highlighted objects can be selected.
+     Selecting any object opens the object modal (study center object panel)
+     on the right half and hides the section list; its X returns to the
+     dialogue.
+  X (or Close on the last step) returns to the guide overview; the Met wordmark returns to the start screen.
+
+  Shared styles, the floor plan, wordmark and Great Hall backdrop load from
+  met-gallery-interactive.vercel.app, so this file opens on its own
+  (double-click) with an internet connection.
+  Section 1 dialogue copy is final; other copy is placeholder.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="https://met-gallery-interactive.vercel.app/shared/chrome.css"/>
+<link rel="stylesheet" href="https://met-gallery-interactive.vercel.app/object-explorer/explorer.css"/>
+<style>
+:root{
+  --nav-h:70px;
+  --accent:#e02020;
+  --border-card:#6d6d6d;
+  --w75:rgba(255,255,255,.75);
+}
+body{ background:#000; }
+#bg-canvas{ position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; filter:blur(24px); transform:scale(1.05); }
+
+/* ---------- map stage (replaces the 3D canvas) ---------- */
+.mapwrap{ position:absolute; left:0; top:0; right:0; bottom:var(--nav-h); overflow:hidden; z-index:2; }
+#plan{
+  --inv:1.5;
+  position:absolute; left:0; top:0; width:1020px; height:1024px; transform-origin:0 0;
+  background:url('https://met-gallery-interactive.vercel.app/study-center/map_luce_center.png') 0 0 / 100% 100% no-repeat;
+  transition:transform var(--slow);
+}
+.no-anim #plan{ transition:none; }
+
+/* cases: same treatment as the study center */
+.case{
+  position:absolute; box-sizing:border-box; border:3px solid #6d6d6d; border-radius:1px; padding:0;
+  background:#484848; color:#b8b8b8; display:flex; align-items:center; justify-content:center;
+  font:500 calc(.6875rem * var(--inv))/1 Inter,sans-serif; letter-spacing:.02em;
+  transition:opacity var(--med), background-color var(--med), border-color var(--med), color var(--med), box-shadow var(--med);
+}
+.case .n{ pointer-events:none; transition:opacity var(--med); }
+.case.vert .n{ writing-mode:vertical-rl; }
+.case.mk .n{ opacity:0; }
+.case.on{ z-index:1; background:#b8b8b8; border-color:#fff; color:#222; font-weight:700; box-shadow:0 0 0 1px #fff, 0 0 8px rgba(255,255,255,.3); }
+
+/* object pins = this page's hotspots */
+.obj-pin{
+  position:absolute; z-index:4; border-radius:4px; overflow:hidden; padding:0; cursor:pointer;
+  background:#111; border:2px solid #fff; box-shadow:0 .125rem .75rem rgba(0,0,0,.45);
+  opacity:0; -webkit-tap-highlight-color:transparent;
+  transition:opacity 400ms ease, filter var(--med), box-shadow var(--med), width var(--slow), height var(--slow), transform var(--slow), left var(--slow), top var(--slow);
+}
+.obj-pin.in{ opacity:1; }
+.obj-pin.out{ opacity:0; pointer-events:none; }
+.obj-pin img{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+.obj-pin:hover{ box-shadow:0 0 0 2px rgba(255,255,255,.35), 0 .25rem 1rem rgba(0,0,0,.5); }
+.has-active .obj-pin{ filter:brightness(.55); }
+.has-active .obj-pin.active{ filter:none; z-index:6; box-shadow:0 .5rem 2rem rgba(0,0,0,.6); }
+.obj-pin.active img{ object-fit:contain; background:#e9e7e3; }
+.obj-pin{ overflow:visible; }
+.obj-pin img{ border-radius:inherit; }
+/* V2: circular photos. Small ones fill the circle. Enlarged ones show the
+   whole object, sitting on a soft, blurred copy of its own photo instead of
+   flat grey, so the circle carries the photo's own background gradient;
+   the photo's edges are feathered into it so no rectangle shows. */
+.obj-pin, .obj-pin img{ border-radius:50%; }
+.obj-pin{ overflow:hidden; isolation:isolate; }
+.obj-pin::before{
+  /* the photo stretched to fill the circle (so its top and bottom edge colours
+     reach the circle's top and bottom), then blurred: a gradient made from
+     the photo's own background */
+  content:''; position:absolute; inset:-6%; z-index:-1; pointer-events:none;
+  background:var(--img) center / 100% 100% no-repeat;
+  filter:blur(28px) saturate(.6); opacity:0; transition:opacity var(--slow);
+}
+.obj-pin.active::before{ opacity:1; }
+.obj-pin.active img{
+  background:transparent !important; border-radius:0;
+  -webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 18%,#000 82%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);
+  -webkit-mask-composite:source-in; mask-composite:intersect;
+  mask-image:linear-gradient(to bottom,transparent 0,#000 18%,#000 82%,transparent 100%),linear-gradient(to right,transparent 0,#000 18%,#000 82%,transparent 100%);
+}
+/* case label under a selected object (pill, like the study center's case tag) */
+.pin-case{
+  position:absolute; left:50%; top:100%; transform-origin:50% 0; white-space:nowrap;
+  height:28px; padding:0 12px; border-radius:999px; background:#fff; color:#111;
+  font:600 14px/28px Inter,sans-serif; letter-spacing:.02em; box-shadow:0 2px 12px rgba(0,0,0,.4);
+  opacity:0; pointer-events:none; transition:opacity var(--med);
+}
+/* case labels on highlighted objects are turned off (kept in the markup in case they come back) */
+.obj-pin .pin-case{ display:none; }
+
+/* soft scrim so the mode tiles read over the full-bleed map */
+#amb{ position:absolute; left:0; top:0; bottom:var(--nav-h); width:520px; z-index:3; pointer-events:none;
+  background:linear-gradient(90deg, rgba(0,0,0,.8) 0%, rgba(0,0,0,.55) 55%, rgba(0,0,0,0) 100%); }
+@media(max-width:768px){ #amb{ display:none; } }
+
+/* ---------- mode tiles: explorer styles, plus image fill ---------- */
+#modes{ z-index:10; }
+.mode-box img{ width:100%; height:100%; object-fit:cover; display:block; background:#e9e7e3; }
+.mode-label{ max-width:250px; line-height:1.25; }
+.mode-eyebrow{
+  position:absolute; left:4px; top:-34px; font:500 13px/1 Inter,sans-serif; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--w50); white-space:nowrap; pointer-events:none;
+}
+
+/* ---------- right card: Collection Guide state + object state ---------- */
+#card{ gap:16px; }
+.no-anim #card{ transition:none; }
+#card .eyebrow{ margin:0; font:500 13px/1.2 Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--w75); padding-right:48px; }
+#card-meta{ font-size:14px; letter-spacing:.04em; color:var(--w50); margin-top:-6px; }
+#card-footer{ justify-content:flex-end; margin-top:4px; }   /* buttons sit right, like the 3D hotspot card */
+#card.is-obj #card-footer{ justify-content:flex-end; }
+/* Close: red pill, white circle with a dark X (3D explorer's closing button) */
+#card-next .ic-close{ display:none; }
+#card-next.is-close .ic-arrow{ display:none; }
+#card-next.is-close .ic-close{ display:block; }
+#card-img img{ background:#e9e7e3; object-fit:contain !important; }
+#card-img[hidden], #card-meta[hidden], #card-num[hidden], #card-eyebrow[hidden]{ display:none; }
+/* dialogue card matches the 3D hotspot card: counter, title, body, Next */
+#card-num{ font-size:14px; letter-spacing:.12em; color:rgba(255,255,255,.5); }
+/* QR on the last step of each section */
+#card-qr{ display:flex; align-items:center; gap:20px; margin-top:4px; }
+#card-qr[hidden]{ display:none; }
+#card-title[hidden], #card-body[hidden]{ display:none; }
+/* QR-only step: a larger code, stacked with its copy */
+#card.qr-only #card-qr{ flex-direction:column; align-items:flex-start; gap:16px; }
+#card.qr-only #card-qr .qr{ width:180px; height:180px; padding:12px; }
+#card.qr-only #card-qr .qr-copy{ font-size:24px; max-width:none; }
+#card-qr .qr{ flex:none; width:112px; height:112px; padding:8px; background:#fff; border-radius:4px; }
+#card-qr .qr svg{ width:100%; height:100%; display:block; }
+#card-qr .qr-copy{ margin:0; font-size:18px; font-weight:500; line-height:1.35; color:#fff; max-width:180px; }
+#card .swap{ transition:opacity 220ms ease; }
+#card.fading .swap{ opacity:0; }
+.placeholder-note{ font-size:12px; color:rgba(255,255,255,.4); letter-spacing:.02em; }
+
+/* About panel */
+#about-panel .about-section p{ font-size:18px; }
+
+@media(max-width:768px){
+  .mode-eyebrow{ display:none; }
+  #card-img img{ max-height:14vh; }
+}
+
+/* ==================================================================
+   START SCREEN (study center home) + GUIDE OVERVIEW
+   Ported from study-center/index.html. Sizes are rem-based there, so
+   the root font size follows the viewport the same way.
+   ================================================================== */
+html{ font-size:clamp(13px, min(.8333vw, 1.4815vh), 40px); }
+#col, #controls{ font-family:TheMetSans, Inter, sans-serif; color:#fff; }
+#col{
+  position:absolute; left:0; top:0; bottom:var(--nav-h); width:min(31.25rem, 38vw); z-index:12;
+  display:flex; flex-direction:column; gap:2rem; overflow-x:hidden; overflow-y:auto;
+  scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.28) transparent;
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 0s;
+}
+#col > .glass{
+  flex:none; padding:2.25rem 2.25rem 2rem; border-right:1px solid var(--border-card);
+  background:var(--card-bg); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+}
+#col > .glass:first-child{ margin-top:auto; }
+#col > .glass:last-child{ margin-bottom:auto; }
+.panel-title{ margin:0; font-size:1.5rem; font-weight:500; line-height:1.25; }
+.panel-body{ margin:.5rem 0 0; font-size:1.5rem; font-weight:400; line-height:1.5; color:var(--w75); }
+@keyframes inL{ from{ opacity:0; transform:translateX(-100%); } to{ opacity:1; transform:none; } }
+.v-home #col > .glass{ animation:inL 580ms var(--ease, cubic-bezier(.4,0,.2,1)) backwards; }
+.v-home #col > .glass:nth-child(2){ animation-delay:120ms; }
+.v-home #col > .glass:nth-child(3){ animation-delay:240ms; }
+body:not(.v-home) #col{ opacity:0; transform:translateX(-100%); visibility:hidden; pointer-events:none;
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 580ms; }
+
+/* collection guide cards: collage thumb, title, object count (four guides = 2 x 2) */
+.guide-list{ margin-top:1rem; display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:1.25rem 1rem; align-items:start; }
+.row{ position:relative; display:block; width:100%; min-width:0; padding:0; background:transparent; border:0; color:#fff; text-align:left; cursor:pointer; font-family:inherit; transition:transform 200ms ease; }
+.row:active{ transform:scale(.98); }
+.row .thumb{ display:grid; grid-template-columns:1.55fr 1fr; grid-template-rows:1fr 1fr; gap:2px; aspect-ratio:1.65/1; overflow:hidden; background:#000; }
+.row .thumb i{ display:block; background-color:#1b1b1b; background-position:center; background-size:cover; background-repeat:no-repeat; }
+.row .thumb i:first-child{ grid-row:1 / span 2; }
+.row .label{ display:block; margin-top:.75rem; font-size:1.0625rem; letter-spacing:.01em; line-height:1.25; font-weight:600; color:var(--w80); }
+.row .count{ display:block; margin-top:.375rem; font:400 .8125rem/1.2 Inter,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--w50); }
+
+/* search field (visual only in this prototype) */
+.searchbox{ margin-top:.75rem; display:flex; height:4rem; border-radius:.5rem; border:1.5px solid rgba(255,255,255,.28); background:rgba(0,0,0,.4); overflow:hidden; }
+.field{ flex:1; min-width:0; height:100%; padding:0 1.25rem; background:transparent; border:0; color:var(--w50); font:400 1.5rem TheMetSans,Inter,sans-serif; text-align:left; display:flex; align-items:center; }
+.sbtn{ width:4.5rem; height:100%; padding:0; background:rgba(255,255,255,.07); border:0; border-left:1.5px solid rgba(255,255,255,.28); color:#fff; display:flex; align-items:center; justify-content:center; }
+.sbtn svg{ width:1.75rem; height:1.75rem; }
+
+/* map controls, bottom right (start screen only) */
+#controls{ position:absolute; right:1.75rem; bottom:calc(var(--nav-h) + 1.5rem); z-index:12; display:flex; flex-direction:column; align-items:center; gap:.5rem;
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 0s; }
+body:not(.v-home) #controls{ opacity:0; visibility:hidden; pointer-events:none; transform:translateY(1.5rem);
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 580ms; }
+.ctl{ width:4rem; height:4rem; border-radius:999px; padding:0; border:1.5px solid rgba(255,255,255,.28); background:rgba(0,0,0,.4); color:#fff;
+  display:flex; align-items:center; justify-content:center; cursor:pointer; transition:background-color 200ms ease, transform 200ms ease; }
+.ctl svg{ width:1.75rem; height:1.75rem; }
+.ctl:active{ background:rgba(255,255,255,.12); transform:scale(.98); }
+.ctl:disabled{ color:rgba(255,255,255,.35); border-color:rgba(255,255,255,.12); background:transparent; cursor:default; }
+.v-home .mapwrap{ cursor:grab; touch-action:none; }
+.v-home.is-drag .mapwrap{ cursor:grabbing; }
+.is-drag #plan{ transition:none; }
+
+/* you are here (start screen only) */
+#you-dot, #you-are-here{ position:absolute; z-index:5; pointer-events:none; transition:opacity var(--med); }
+#you-dot{ width:1.25rem; height:1.25rem; border-radius:50%; background:var(--accent); border:.1875rem solid #fff; box-shadow:0 0 0 .375rem rgba(224,32,32,.35); transform:translate(-50%,-50%); }
+#you-are-here{ height:2rem; padding:0 .875rem; border-radius:999px; background:var(--accent); color:#fff; display:flex; align-items:center;
+  font:600 .875rem Inter,sans-serif; box-shadow:0 .125rem .75rem rgba(0,0,0,.4); transform:translate(-50%,0); white-space:nowrap; }
+body:not(.v-home) #you-dot, body:not(.v-home) #you-are-here{ opacity:0; }
+
+/* guide overview pins are markers, not buttons */
+.v-guide .obj-pin{ pointer-events:auto; cursor:pointer; }   /* overview: every photo opens the object modal */
+
+/* mode tiles and their scrim only belong to the experience */
+#amb{ transition:opacity var(--slow); }
+body:not(.v-exp) #amb{ opacity:0; }
+body:not(.v-exp) #modes{ opacity:0; pointer-events:none; transform:translateY(-50%) translateX(-120px); }
+@media(max-width:768px){ body:not(.v-exp) #modes{ transform:none; } #col{ width:100%; } }
+
+/* placeholder Learn more on guides that don't have an experience yet */
+#card-next.soon{ opacity:.6; cursor:default; }
+
+/* ==================================================================
+   OBJECT MODAL (study center #obj-panel): right half, opened by
+   selecting an object in the experience. Replaces the dialogue card
+   while open; the map and sections stay on the left.
+   ================================================================== */
+#obj-panel{
+  position:absolute; right:0; top:0; bottom:var(--nav-h); z-index:35; width:50%;
+  display:flex; flex-direction:column; color:#fff; font-family:TheMetSans, Inter, sans-serif;
+  background:var(--card-bg); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+  border-left:1px solid var(--border-card);
+  opacity:0; pointer-events:none; visibility:hidden; transform:translateX(100%);
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 580ms;
+}
+.obj-open #obj-panel{ opacity:1; pointer-events:auto; visibility:visible; transform:none;
+  transition:opacity var(--slow), transform var(--slow), visibility 0s linear 0s; }
+.obj-open #card{ opacity:0 !important; pointer-events:none !important; transform:translateX(100%) !important; }
+#obj-close{ position:absolute; top:1.25rem; right:1.5rem; z-index:2; width:2.5rem; height:2.5rem; padding:0; border:0; background:none; color:#fff; cursor:pointer; display:flex; align-items:center; justify-content:center; }
+#obj-close svg{ width:1.125rem; height:1.125rem; }
+.obj-panel-scroll{ flex:1; min-height:0; overflow-y:auto; padding:4rem 2.25rem 2.25rem; display:flex; flex-direction:column; gap:2.25rem;
+  scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.28) transparent; }
+.obj-hero{ flex:none; width:100%; height:24rem; border-radius:4px; overflow:hidden; background:#0a0a0a; display:flex; align-items:center; justify-content:center; }
+.obj-hero img{ max-width:100%; max-height:100%; object-fit:contain; display:block; }
+#obj-title{ margin:0; font-size:1.5rem; font-weight:500; line-height:1.25; }
+#obj-panel .eyebrow{ margin:0 0 .5rem; font:500 .8125rem/1.2 Inter,sans-serif; letter-spacing:.12em; text-transform:uppercase; color:var(--w75); }
+.obj-label{ margin:0; font-size:1.25rem; font-weight:400; line-height:1.5; }
+.tomb{ margin:0; display:grid; grid-template-columns:7.25rem 1fr; column-gap:1rem; row-gap:.625rem; }
+.tomb dt{ margin:0; font:500 .75rem/1.4 Inter,sans-serif; letter-spacing:.06em; text-transform:uppercase; color:var(--w50); }
+.tomb dd{ margin:0; font-size:1rem; line-height:1.4; }
+.obj-where{ display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; align-items:start; }
+.where-fig{ display:flex; flex-direction:column; gap:.625rem; min-width:0; }
+.where-cap{ margin:0; font-size:.875rem; letter-spacing:.04em; color:var(--w80); }
+.mini-map{ position:relative; width:100%; aspect-ratio:1020/1024; background:#2b2b2b; overflow:hidden; }
+.mini-map img{ width:100%; height:100%; display:block; }
+#mini-cases{ position:absolute; inset:0; }
+#mini-cases i{ position:absolute; display:block; background:rgba(255,255,255,.22); }
+#mini-cases i.on{ background:#fff; box-shadow:0 0 0 1px #fff, 0 0 8px rgba(255,255,255,.85); z-index:1; }
+.bay-frame{ aspect-ratio:1020/1024; display:flex; align-items:flex-start; justify-content:center; }
+.bay-grid{ height:100%; aspect-ratio:3/4; display:grid; grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(4,1fr); gap:.2rem;
+  border:1px solid var(--border-card); background:rgba(255,255,255,.04); }
+.bay-cell{ background:rgba(255,255,255,.14); }
+.bay-cell.is-line{ background:rgba(255,255,255,.42); }
+.bay-cell.is-both{ background:#fff; }
+/* selected object: the others step back */
+/* V1: no section list. Next runs through all sections in order. */
+#modes, #amb{ display:none !important; }
+/* the section list steps aside while the object modal is open */
+.obj-open #modes{ opacity:0; pointer-events:none; transform:translateY(-50%) translateX(-120px); }
+.obj-open #amb{ opacity:0; }
+@media(max-width:768px){ .obj-open #modes{ transform:none; } }
+.has-pick .obj-pin:not(.picked){ filter:brightness(.45); }
+.has-pick .obj-pin.picked{ filter:none; z-index:7; }
+/* only highlighted objects can be selected */
+.obj-pin{ pointer-events:none; cursor:default; }
+.v-exp .obj-pin.hl{ pointer-events:auto; cursor:pointer; }
+@media(max-width:768px){ #obj-panel{ width:100%; } .obj-where{ grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+
+<!-- MAP STAGE: stands in for the 3D model -->
+<div class="mapwrap" aria-label="Luce Center map">
+  <div id="plan">
+    <div id="cases"></div>
+    <div id="pins"></div>
+  </div>
+  <!-- you-are-here sits outside #plan so zoom never scales it -->
+  <div id="you-dot" aria-hidden="true"></div>
+  <div id="you-are-here">You are here</div>
+</div>
+
+<!-- START SCREEN: left column (from the study center) -->
+<div id="col">
+  <section class="glass" aria-label="About this study center">
+    <h1 class="panel-title">The Henry R. Luce Center for the Study of American Art</h1>
+    <p class="panel-body">Explore 7,383 artifacts from across North America.</p>
+  </section>
+  <section class="glass" aria-label="Collection guides">
+    <h2 class="panel-title">In this space</h2>
+    <div class="guide-list" id="guide-list"></div>
+  </section>
+  <section class="glass" aria-label="Search">
+    <h2 class="panel-title">Looking for something specific?</h2>
+    <div class="searchbox">
+      <div class="field">Type to search…</div>
+      <div class="sbtn" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/></svg></div>
+    </div>
+  </section>
+</div>
+
+<!-- START SCREEN: map controls -->
+<div id="controls">
+  <button class="ctl" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></button>
+  <button class="ctl" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M5 12h14"/></svg></button>
+  <button class="ctl" id="zoom-reset" aria-label="Reset map" style="margin-top:.25rem"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5.2 14.5A7.5 7.5 0 1 0 6.6 7"/><path d="M5 4v4h4"/></svg></button>
+</div>
+
+
+
+<div id="amb"></div>
+
+<!-- SECTIONS: the explorer's view modes -->
+<div id="modes" role="tablist" aria-label="Guide sections"></div>
+
+<!-- RIGHT CARD -->
+<section id="card" aria-live="polite">
+  <button id="card-close" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+  <div class="swap" style="display:flex;flex-direction:column;gap:16px">
+    <p class="eyebrow" id="card-eyebrow">Collection guide</p>
+    <div id="card-num" hidden></div>
+    <h2 id="card-title"></h2>
+    <div id="card-meta"></div>
+    <div id="card-img" hidden><div class="card-img-stage"><img id="card-img-el" alt=""></div></div>
+    <p id="card-body"></p>
+    <!-- last step of each section: QR to the full article. encodes https://www.metmuseum.org/essays/maiolica-in-the-renaissance -->
+    <div id="card-qr" hidden>
+      <div class="qr"><svg viewBox="0 0 33 33" shape-rendering="crispEdges" aria-hidden="true"><path fill="#000" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM10 0h1v1h-1zM13 0h1v1h-1zM16 0h1v1h-1zM18 0h1v1h-1zM19 0h1v1h-1zM23 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM29 0h1v1h-1zM30 0h1v1h-1zM31 0h1v1h-1zM32 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM13 1h1v1h-1zM14 1h1v1h-1zM15 1h1v1h-1zM16 1h1v1h-1zM18 1h1v1h-1zM20 1h1v1h-1zM21 1h1v1h-1zM22 1h1v1h-1zM26 1h1v1h-1zM32 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM12 2h1v1h-1zM13 2h1v1h-1zM20 2h1v1h-1zM21 2h1v1h-1zM22 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM29 2h1v1h-1zM30 2h1v1h-1zM32 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM8 3h1v1h-1zM11 3h1v1h-1zM12 3h1v1h-1zM14 3h1v1h-1zM15 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM23 3h1v1h-1zM24 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM29 3h1v1h-1zM30 3h1v1h-1zM32 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM10 4h1v1h-1zM11 4h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM17 4h1v1h-1zM18 4h1v1h-1zM19 4h1v1h-1zM20 4h1v1h-1zM21 4h1v1h-1zM22 4h1v1h-1zM23 4h1v1h-1zM24 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM29 4h1v1h-1zM30 4h1v1h-1zM32 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM21 5h1v1h-1zM22 5h1v1h-1zM24 5h1v1h-1zM26 5h1v1h-1zM32 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM24 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM29 6h1v1h-1zM30 6h1v1h-1zM31 6h1v1h-1zM32 6h1v1h-1zM8 7h1v1h-1zM10 7h1v1h-1zM11 7h1v1h-1zM12 7h1v1h-1zM14 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM21 7h1v1h-1zM22 7h1v1h-1zM23 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM14 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM17 8h1v1h-1zM19 8h1v1h-1zM22 8h1v1h-1zM23 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM29 8h1v1h-1zM30 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM2 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM9 9h1v1h-1zM10 9h1v1h-1zM12 9h1v1h-1zM14 9h1v1h-1zM16 9h1v1h-1zM17 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM21 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM29 9h1v1h-1zM30 9h1v1h-1zM32 9h1v1h-1zM0 10h1v1h-1zM3 10h1v1h-1zM4 10h1v1h-1zM5 10h1v1h-1zM6 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM20 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM30 10h1v1h-1zM31 10h1v1h-1zM0 11h1v1h-1zM4 11h1v1h-1zM8 11h1v1h-1zM10 11h1v1h-1zM12 11h1v1h-1zM14 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM29 11h1v1h-1zM30 11h1v1h-1zM31 11h1v1h-1zM32 11h1v1h-1zM4 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM8 12h1v1h-1zM9 12h1v1h-1zM10 12h1v1h-1zM15 12h1v1h-1zM17 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM24 12h1v1h-1zM25 12h1v1h-1zM27 12h1v1h-1zM28 12h1v1h-1zM29 12h1v1h-1zM31 12h1v1h-1zM32 12h1v1h-1zM0 13h1v1h-1zM2 13h1v1h-1zM3 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM21 13h1v1h-1zM23 13h1v1h-1zM26 13h1v1h-1zM29 13h1v1h-1zM31 13h1v1h-1zM32 13h1v1h-1zM0 14h1v1h-1zM1 14h1v1h-1zM2 14h1v1h-1zM3 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM14 14h1v1h-1zM15 14h1v1h-1zM16 14h1v1h-1zM17 14h1v1h-1zM20 14h1v1h-1zM21 14h1v1h-1zM22 14h1v1h-1zM25 14h1v1h-1zM26 14h1v1h-1zM27 14h1v1h-1zM29 14h1v1h-1zM30 14h1v1h-1zM31 14h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM8 15h1v1h-1zM10 15h1v1h-1zM20 15h1v1h-1zM21 15h1v1h-1zM24 15h1v1h-1zM25 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM29 15h1v1h-1zM30 15h1v1h-1zM0 16h1v1h-1zM2 16h1v1h-1zM4 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM9 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM17 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM23 16h1v1h-1zM24 16h1v1h-1zM25 16h1v1h-1zM27 16h1v1h-1zM28 16h1v1h-1zM32 16h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM16 17h1v1h-1zM19 17h1v1h-1zM20 17h1v1h-1zM23 17h1v1h-1zM24 17h1v1h-1zM25 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM29 17h1v1h-1zM30 17h1v1h-1zM32 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM3 18h1v1h-1zM6 18h1v1h-1zM8 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM15 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM18 18h1v1h-1zM20 18h1v1h-1zM21 18h1v1h-1zM27 18h1v1h-1zM28 18h1v1h-1zM30 18h1v1h-1zM0 19h1v1h-1zM3 19h1v1h-1zM4 19h1v1h-1zM8 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM12 19h1v1h-1zM13 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM20 19h1v1h-1zM21 19h1v1h-1zM23 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM27 19h1v1h-1zM28 19h1v1h-1zM29 19h1v1h-1zM30 19h1v1h-1zM31 19h1v1h-1zM32 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM12 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM17 20h1v1h-1zM22 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM27 20h1v1h-1zM28 20h1v1h-1zM29 20h1v1h-1zM0 21h1v1h-1zM2 21h1v1h-1zM3 21h1v1h-1zM4 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM16 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM23 21h1v1h-1zM26 21h1v1h-1zM30 21h1v1h-1zM32 21h1v1h-1zM0 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM7 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM12 22h1v1h-1zM13 22h1v1h-1zM14 22h1v1h-1zM15 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM21 22h1v1h-1zM22 22h1v1h-1zM25 22h1v1h-1zM28 22h1v1h-1zM29 22h1v1h-1zM30 22h1v1h-1zM31 22h1v1h-1zM0 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM16 23h1v1h-1zM18 23h1v1h-1zM19 23h1v1h-1zM21 23h1v1h-1zM22 23h1v1h-1zM25 23h1v1h-1zM26 23h1v1h-1zM28 23h1v1h-1zM29 23h1v1h-1zM30 23h1v1h-1zM0 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM5 24h1v1h-1zM6 24h1v1h-1zM7 24h1v1h-1zM8 24h1v1h-1zM11 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM26 24h1v1h-1zM27 24h1v1h-1zM28 24h1v1h-1zM31 24h1v1h-1zM32 24h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM13 25h1v1h-1zM14 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM22 25h1v1h-1zM23 25h1v1h-1zM24 25h1v1h-1zM28 25h1v1h-1zM30 25h1v1h-1zM31 25h1v1h-1zM32 25h1v1h-1zM0 26h1v1h-1zM1 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM5 26h1v1h-1zM6 26h1v1h-1zM11 26h1v1h-1zM13 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM16 26h1v1h-1zM17 26h1v1h-1zM18 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM22 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM28 26h1v1h-1zM30 26h1v1h-1zM31 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM8 27h1v1h-1zM9 27h1v1h-1zM11 27h1v1h-1zM12 27h1v1h-1zM16 27h1v1h-1zM19 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM28 27h1v1h-1zM29 27h1v1h-1zM30 27h1v1h-1zM31 27h1v1h-1zM0 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM9 28h1v1h-1zM11 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM24 28h1v1h-1zM25 28h1v1h-1zM26 28h1v1h-1zM27 28h1v1h-1zM28 28h1v1h-1zM29 28h1v1h-1zM32 28h1v1h-1zM0 29h1v1h-1zM2 29h1v1h-1zM3 29h1v1h-1zM4 29h1v1h-1zM6 29h1v1h-1zM8 29h1v1h-1zM12 29h1v1h-1zM16 29h1v1h-1zM18 29h1v1h-1zM19 29h1v1h-1zM20 29h1v1h-1zM21 29h1v1h-1zM23 29h1v1h-1zM25 29h1v1h-1zM28 29h1v1h-1zM31 29h1v1h-1zM32 29h1v1h-1zM0 30h1v1h-1zM2 30h1v1h-1zM3 30h1v1h-1zM4 30h1v1h-1zM6 30h1v1h-1zM8 30h1v1h-1zM10 30h1v1h-1zM12 30h1v1h-1zM15 30h1v1h-1zM16 30h1v1h-1zM17 30h1v1h-1zM20 30h1v1h-1zM21 30h1v1h-1zM22 30h1v1h-1zM23 30h1v1h-1zM24 30h1v1h-1zM25 30h1v1h-1zM26 30h1v1h-1zM27 30h1v1h-1zM29 30h1v1h-1zM30 30h1v1h-1zM0 31h1v1h-1zM6 31h1v1h-1zM10 31h1v1h-1zM11 31h1v1h-1zM12 31h1v1h-1zM14 31h1v1h-1zM15 31h1v1h-1zM20 31h1v1h-1zM21 31h1v1h-1zM22 31h1v1h-1zM28 31h1v1h-1zM29 31h1v1h-1zM30 31h1v1h-1zM0 32h1v1h-1zM1 32h1v1h-1zM2 32h1v1h-1zM3 32h1v1h-1zM4 32h1v1h-1zM5 32h1v1h-1zM6 32h1v1h-1zM8 32h1v1h-1zM11 32h1v1h-1zM12 32h1v1h-1zM14 32h1v1h-1zM15 32h1v1h-1zM17 32h1v1h-1zM18 32h1v1h-1zM19 32h1v1h-1zM20 32h1v1h-1zM22 32h1v1h-1zM24 32h1v1h-1zM25 32h1v1h-1zM27 32h1v1h-1zM31 32h1v1h-1z"/></svg></div>
+      <p class="qr-copy">Scan to read the full article</p>
+    </div>
+  </div>
+  <div id="card-footer">
+    <button id="card-next"><span id="card-next-label">Learn more</span><span id="card-next-icon"><svg class="ic-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg><svg class="ic-close" width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="#111" stroke-width="1.8" stroke-linecap="round"/></svg></span></button>
+  </div>
+</section>
+
+<!-- OBJECT MODAL (study center object panel) -->
+<section id="obj-panel" aria-hidden="true" aria-labelledby="obj-title">
+  <button id="obj-close" aria-label="Close object"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+  <div class="obj-panel-scroll" id="obj-scroll">
+    <div class="obj-hero"><img id="obj-img" alt=""></div>
+    <h2 id="obj-title"></h2>
+    <div>
+      <p class="eyebrow">Web label</p>
+      <p class="obj-label" id="obj-label"></p>
+    </div>
+    <dl class="tomb" id="obj-tomb"></dl>
+    <div class="obj-where">
+      <div class="where-fig">
+        <p class="eyebrow">In the study center</p>
+        <div class="mini-map"><img src="https://met-gallery-interactive.vercel.app/study-center/map_luce_center.png" alt=""><div id="mini-cases"></div></div>
+        <p class="where-cap" id="mini-cap"></p>
+      </div>
+      <div class="where-fig">
+        <p class="eyebrow">In the case</p>
+        <div class="bay-frame"><div class="bay-grid" id="bay-grid"></div></div>
+        <p class="where-cap" id="bay-cap"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about-panel" aria-hidden="true">
+  <button id="about-panel-close" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+  <h2 id="about-panel-title">About this guide</h2>
+  <div id="about-panel-body">
+    <div class="about-section"><div class="about-section-title">How to use</div><p>Pick a collection guide to see where its objects sit. In Glazed Earthenware Pottery in Mexico, select Learn more to explore it section by section.</p></div>
+    <div class="about-section"><div class="about-section-title">Note</div><p>Prototype. Glazed Earthenware Pottery in Mexico uses real Luce Center placement (Case 1); other guides' placements are illustrative. Some text is placeholder.</p></div>
+  </div>
+</section>
+
+<!-- GLOBAL NAV -->
+<nav id="global-nav">
+  <img id="wordmark" src="https://met-gallery-interactive.vercel.app/shared/wordmark.svg" alt="The Met">
+  <div id="nav-right">
+    <a id="gallery-location" href="https://met-gallery-interactive.vercel.app/study-center/index.html">You are in Gallery 774
+      <svg width="12" height="15" viewBox="0 0 12 15" fill="currentColor" aria-hidden="true"><path d="M6 0a6 6 0 0 0-6 6c0 4.5 6 9 6 9s6-4.5 6-9a6 6 0 0 0-6-6zm0 8.25A2.25 2.25 0 1 1 6 3.75a2.25 2.25 0 0 1 0 4.5z"/></svg></a>
+    <div id="nav-divider"></div>
+    <button id="about-btn" aria-expanded="false">About
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7v4.5M8 4.6v.1" stroke-linecap="round"/></svg></button>
+  </div>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+/* Great Hall backdrop, dimmed and blurred (same as the study center). */
+(function(){
+  if(!window.THREE) return;
+  const canvas=document.getElementById('bg-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1));
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(75,1,.1,100);
+  function size(){ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+  size(); addEventListener('resize',size);
+  const tex=new THREE.TextureLoader().load('https://met-gallery-interactive.vercel.app/object-explorer/images/greathall_skybox.png');
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(50,64,32),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide})));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(49,32,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.75,side:THREE.BackSide})));
+  const clock=new THREE.Clock(); let yaw=0;
+  (function tick(){ requestAnimationFrame(tick); yaw+=clock.getDelta()*.012; camera.rotation.y=yaw; renderer.render(scene,camera); })();
+})();
+</script>
+<script>
+/* ------------------------------------------------------------------
+   DATA
+   Objects: Met Collection API, American Wing, Mexican tin-glazed
+   earthenware (Talavera poblana). caseNo is a PROTOTYPE placement in
+   the Luce Center, not real.
+   Dialogue copy for section 1 is final. Section 2 and 3 bodies, and the
+   section intros on the guide card, are placeholders.
+------------------------------------------------------------------- */
+const IMG='https://images.metmuseum.org/CRDImages/ad/web-large/';
+const OBJ={
+  basin1670:   { title:'Basin',            date:'1660–80',      img:IMG+'DP-32928-001.jpg', caseNo:3 },
+  barrel1725:  { title:'Barrel',           date:'ca. 1700–1750',img:IMG+'DP250005.jpg',     caseNo:3 },
+  flowerPot:   { title:'Flower Pot',       date:'ca. 1750',     img:IMG+'DP248964.jpg',     caseNo:2 },
+  coveredBowl: { title:'Covered Bowl',     date:'ca. 1825',     img:IMG+'DP250582.jpg',     caseNo:2 },
+  apothJar1840:{ title:'Apothecary Jar',   date:'ca. 1840',     img:IMG+'DP248982.jpg',     caseNo:1 },
+  apothJar1860:{ title:'Apothecary Jar',   date:'ca. 1860',     img:IMG+'DP248997.jpg',     caseNo:1 },
+  barrel1750:  { title:'Barrel',           date:'ca. 1750',     img:IMG+'DP245575.jpg',     caseNo:102 },
+  coveredJar:  { title:'Covered Jar',      date:'1840–60',      img:IMG+'DP251424.jpg',     caseNo:1 },
+  holyWater:   { title:'Holy Water Basin', date:'ca. 1820',     img:IMG+'DP250579.jpg',     caseNo:103 },
+  inkwell:     { title:'Inkwell',          date:'ca. 1840',     img:IMG+'DP250022.jpg',     caseNo:103 },
+  plate1820:   { title:'Plate',            date:'ca. 1820',     img:IMG+'DP251392.jpg',     caseNo:4 },
+  dish1830:    { title:'Dish',             date:'ca. 1830',     img:IMG+'DP248976.jpg',     caseNo:4 },
+  // named in "Centers of production" (accession numbers in the copy)
+  sayula1:     { title:'Bowl',             date:'1875–1900',    img:IMG+'DP251472.jpg',     caseNo:4,   acc:'17.108.21' },
+  sayula2:     { title:'Bowl',             date:'1875–1900',    img:IMG+'DP251426.jpg',     caseNo:4,   acc:'17.108.22' },
+  charola1:    { title:'Charola',          date:'ca. 1830',     img:IMG+'DP251428.jpg',     caseNo:104, acc:'11.87.87' },
+  charola2:    { title:'Plate',            date:'ca. 1830',     img:IMG+'DP-23418-001.jpg', caseNo:104, acc:'11.87.88' },
+  charola3:    { title:'Dish (Charola)',   date:'ca. 1820–40',  img:IMG+'DP-32848-001.jpg', caseNo:104, acc:'2016.523' },
+  // named in "Forms, influences, and daily use"
+  pulqueJug1:  { title:'Jug',              date:'ca. 1800',     img:IMG+'DP248978.jpg',     caseNo:101, acc:'11.87.65' },
+  pulqueJug2:  { title:'Jug',              date:'ca. 1800',     img:IMG+'DP250076.jpg',     caseNo:101, acc:'17.108.6' },
+  chamberPot1: { title:'Chamber Pot',      date:'ca. 1865',     img:IMG+'DP252041.jpg',     caseNo:101, acc:'11.87.79' },
+  chamberPot2: { title:'Chamber Pot',      date:'ca. 1865',     img:IMG+'DP247105.jpg',     caseNo:101, acc:'11.87.80' },
+};
+
+/* tombstone data from the Met Collection API (for the object modal) */
+const DEF='Gift of Mrs. Robert W. de Forest, 1911';
+const TOMB={
+  basin1670:   { id:9728, artist:'Damián Hernández', geo:'Puebla, Mexico', medium:'Tin-glazed earthenware', dims:'H. 6 1/2 in. (16.5 cm); Diam. 20 1/4 in. (51.4 cm)' },
+  barrel1725:  { id:4510, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 17 in. (43.2 cm)' },
+  flowerPot:   { id:9199, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 12 7/8 in. (32.7 cm)' },
+  coveredBowl: { id:2296, geo:'Mexico', medium:'Earthenware', dims:'Diam. 5 3/4 in. (14.6 cm)' },
+  apothJar1840:{ id:3468, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 11 1/4 in. (28.6 cm)' },
+  apothJar1860:{ id:3469, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 11 3/4 in. (29.8 cm)' },
+  barrel1750:  { id:3759, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 5 7/8 in. (14.9 cm)' },
+  coveredJar:  { id:2398, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 11 1/4 in. (28.6 cm)' },
+  holyWater:   { id:4384, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 10 in. (25.4 cm)' },
+  inkwell:     { id:4425, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'Diam. 3 1/2 in. (8.9 cm)' },
+  plate1820:   { id:3210, geo:'Mexico', medium:'Earthenware', dims:'Diam. 14 3/8 in. (36.5 cm)' },
+  dish1830:    { id:3208, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 18 in. (45.7 cm)' },
+  sayula1:     { id:679,  geo:'Mexico', medium:'Tin-glazed earthenware', dims:'Diam. 8 3/4 in. (22.2 cm)' },
+  sayula2:     { id:680,  geo:'Mexico', medium:'Tin-glazed earthenware', dims:'Diam. 8 3/4 in. (22.2 cm)' },
+  charola1:    { id:7409, geo:'Guanajuato, Mexico', medium:'Earthenware, lead-glazed', dims:'12 15/16 x 10 1/4 x 1 5/8 in.' },
+  charola2:    { id:3213, geo:'Mexico', medium:'Earthenware' },
+  charola3:    { id:725124, geo:'Guanajuato, Mexico', medium:'Earthenware, slip-covered, incised and polychrome decorated under a transparent glaze', dims:'12 15/16 × 16 11/16 × 1 3/4 in. (32.8 × 42.4 × 4.5 cm)', credit:'Rogers Fund, by exchange, 2016' },
+  pulqueJug1:  { id:4557, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 7 1/4 in. (18.4 cm)' },
+  pulqueJug2:  { id:4562, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 8 1/4 in. (21 cm)' },
+  chamberPot1: { id:4480, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 8 7/8 in. (22.5 cm)' },
+  chamberPot2: { id:4481, geo:'Mexico', medium:'Tin-glazed earthenware', dims:'H. 9 3/4 in. (24.8 cm)' },
+};
+/* REAL LUCE PLACEMENT, from metmuseum.org/gallery-viewer/luce (checked
+   2026-11-30): all of these objects are in Case 1, by section and shelf.
+   2016.523 (Guanajuato charola) is not in the Luce Center (the collection
+   database lists it in Gallery 723), so it is left off the map. */
+const LUCE={ basin1670:['N',2], barrel1725:['M',1], flowerPot:['P',3], coveredBowl:['P',5], apothJar1840:['M',4], apothJar1860:['M',4],
+  barrel1750:['M',3], coveredJar:['P',5], holyWater:['I',3], inkwell:['K',3], plate1820:['J',4], dish1830:['P',5],
+  sayula1:['J',4], sayula2:['J',4], charola1:['I',4], charola2:['I',4], pulqueJug1:['L',4], pulqueJug2:['N',4],
+  chamberPot1:['J',3], chamberPot2:['J',3] };
+delete OBJ.charola3;
+Object.keys(OBJ).forEach(k=>{ const l=LUCE[k]; if(l){ OBJ[k].caseNo=1; OBJ[k].sec=l[0]; OBJ[k].shelf=l[1]; } });
+/* Case 1 has sections A–P (16) and up to 5 shelves */
+const CASE_LAYOUT={ 1:{ sections:'ABCDEFGHIJKLMNOP', shelves:5 } };
+const GUIDE={ title:'Glazed Earthenware Pottery in Mexico' };
+const TBD='Copy to come.';
+
+/* Each dialogue points at the objects on the map it is about (focus).
+   Entering a dialogue reframes the map on those cases, like the 3D
+   explorer's camera moving to a hotspot. */
+const SECTIONS=[
+  /* One sentence per step. Step 1 of each section highlights every object
+     (its focus is replaced below); later steps highlight their focus objects.
+     Titles marked * are suggestions. */
+  { id:'materials', label:'Materials and techniques', thumb:'basin1670',
+    intro:'How clay dug near Puebla became tin-glazed earthenware, as Spanish wheels, glazes, and kilns met Native knowledge of local clays.',
+    dialogues:[
+      { title:'From Mesoamerican Clay to Colonial Kilns', focus:[],
+        body:'Pre-Hispanic Mesoamerican pottery was traditionally hand-coiled, low-fired, and sometimes painted with mineral pigments.' },
+      { title:'Native Clays, Imported Techniques', focus:['barrel1725','flowerPot'],
+        body:'Native potters extracted white-washed, pink clay from deposits near Totimehuacan and rich black clay (pardusco) from mountains near Loreto, often combining the two in equal parts to form compostura del barro.' },
+      { title:'Pottery Before and After the Conquest', focus:['coveredBowl','apothJar1840'],
+        body:'After the Spanish conquest, while these clays continued to be mined, imported technologies – including the potter’s wheel, tin-and lead-based glazes, and enclosed kilns – expedited both the fabrication and firing processes.' },
+    ]},
+  { id:'production', label:'Centers of production', thumb:'barrel1750',
+    intro:'Where this pottery was made, and how a Spanish ceramic tradition took root in the workshops of New Spain.',
+    dialogues:[
+      { title:'Puebla and Beyond', focus:[],
+        body:'As early as the mid-16th century, potteries in Mexico City began making tin-glazed earthenware, or majolica, incorporating forms and motifs from the European tradition.' },
+      { title:'A New Center in Puebla', focus:['basin1670'],   // *
+        body:'Puebla de los Angeles, a city just 80 miles to the southeast of the capital, became the principal center of ceramic production in the early 17th century.' },
+      { title:'Talavera de la Reina to Talavera Poblana', focus:['apothJar1840','apothJar1860'],
+        body:'The modern term, Talavera Poblana (Puebla Talavera), pays tribute to Talavera de la Reina, the Spanish center for ceramic production.' },
+      { title:'Not Only Puebla', focus:['sayula1','sayula2','charola1','charola2'],   // *
+        body:'However, not all Mexican glazed earthenware seen here hail from Puebla.' },
+      { title:'Workshops of the Viceroyalty', focus:['sayula1','sayula2','charola1','charola2'],
+        body:'A pair of bowls from Sayula [17.108.21 and 17.108.22] and three incised slipware charolas (trays) from Guanjuato [11.87.87, 11.87.88, and 2016.523] demonstrate the unique traditions of local potteries which emerged throughout the Viceroyalty.' },
+    ]},
+  { id:'forms', label:'Forms, influences, and daily use', thumb:'coveredJar',
+    intro:'What these vessels were made for, and the many sources behind their shapes and decoration.',
+    dialogues:[
+      { title:'The Many Sources of Mexican Form', focus:[],
+        body:'The ceramic forms and decorative motifs seen here represent a wide-array of influences.' },
+      { title:'Forms That Survived', focus:['coveredJar','flowerPot'],   // *
+        body:'Certain forms survived the conquest such as comales (griddles), molcajetes (mortars), cazuelas (cooking bowls), water jars, pitchers, and hand censers.' },
+      { title:'Hispano-Arab Roots', focus:['barrel1725','barrel1750'],   // *
+        body:'Some were inherited from the Hispano-Arab tradition, as some potters of Muslim descent escaped persecution in Spain by moving to Mexico, bringing their technical expertise along with them.' },
+      { title:'Basins and Apothecary Jars', focus:['basin1670','apothJar1840','apothJar1860'],   // *
+        body:'Lebrillos (water basins) were used for ritual washing and purification in houses of worship while tall cylindrical albarelos (apothecary jars) were ideal for storing medicinal herbs.' },
+      { title:'By Way of the Manila Galleons', focus:['plate1820','dish1830'],   // *
+        body:'Other forms arrived through the Manilla Galleons, which ran from 1565-1815, positioning Mexico as a central trade hub between Asia and Europe, exposing Mexican potters to late Ming and early Qing blue-and-white porcelain.' },
+      { title:'Ceramics in Colonial Daily Life', focus:['holyWater','pulqueJug1','pulqueJug2','chamberPot1','chamberPot2'],
+        body:'Many objects reflect the quotidian functions of daily life in colonial Mexico; benitiers (holy water fonts) would have adorned the walls of churches and family chapels, two jars [11.87.65 and 17.108.6] were made to consume pulque, an alcohol sacred to the Aztec derived from fermenting the sap of the maguey plant, and even two chamber pots [11.87.79 and 11.87.80] were beautifully decorated in rich polychrome floral patterns and gallant scenes of country life.' },
+    ]},
+];
+// every object a section's dialogues touch, in first-mention order
+SECTIONS.forEach(s=>{ const seen=new Set(); s.objs=[]; s.dialogues.forEach(d=>d.focus.forEach(k=>{ if(!seen.has(k)){ seen.add(k); s.objs.push(k); } })); });
+// step 1 of every section shows all of the section's objects
+/* The experience shows the same objects in every section: all of the guide's
+   objects. Step 1 of every section highlights all of them. */
+const ALL=Object.keys(OBJ);
+SECTIONS.forEach(s=>{ s.dialogues[0].focus=ALL.slice(); s.dialogues[0].all=true; });
+/* V1 has no sections: the dialogues above run as one sequence of steps
+   ("n of 14"). The section grouping above is kept only for editing. */
+const STEPS=SECTIONS.flatMap(s=>s.dialogues);
+// step 1: a few objects instead of all of them. The earliest Puebla piece,
+// and two Guanajuato charolas whose slip and lead-glaze techniques sit
+// closest to the earlier local tradition the sentence describes.
+STEPS[0].focus=['basin1670','charola1','charola2']; STEPS[0].all=false;
+// step 4 (Mexico City majolica, European forms and motifs): early pieces
+STEPS[3].focus=['barrel1725','barrel1750','flowerPot']; STEPS[3].all=false;
+// step 9 (a wide array of influences): one piece per influence named later
+// (European/Chinese blue-and-white basin, Hispano-Arab albarelo, export-style plate)
+STEPS[8].focus=['basin1670','apothJar1840','plate1820']; STEPS[8].all=false;
+// final step: only the QR code and its line of copy
+STEPS.push({ title:'', body:'', focus:[], qrOnly:true });   // nothing highlighted on the QR step
+SECTIONS.splice(0,SECTIONS.length,{ id:'guide', label:GUIDE.title, thumb:'basin1670', dialogues:STEPS, objs:ALL.slice() });
+
+/* Luce floor plan (from the study center): [case, x, y, w, h] in plan pixels */
+const PLAN_W=1020, PLAN_H=1024;
+const CASES=[[1,765,264,30,121],[2,713,264,29,121],[3,661,264,29,121],[4,608,264,29,121],[5,765,108,30,126],[6,713,108,29,126],[7,661,108,29,126],[8,608,108,29,126],[9,401,108,150,21],[10,401,150,150,22],[11,401,193,150,22],[12,401,236,150,21],[13,401,278,150,22],[14,401,321,150,22],[15,401,364,150,21],[16,214,108,150,21],[17,214,150,150,22],[18,214,193,150,22],[19,214,236,150,21],[20,214,278,150,22],[21,214,321,150,22],[22,214,364,150,21],[23,214,473,150,27],[24,214,524,150,27],[25,214,574,150,27],[26,214,625,150,28],[27,213,676,151,27],[28,213,727,151,27],[29,213,777,150,27],[30,214,828,150,27],[31,98,574,95,27],[32,98,625,95,28],[33,98,676,95,27],[34,98,727,95,27],[35,98,777,95,27],[36,98,828,96,27],[37,44,991,205,27],[38,98,878,95,28],[101,846,108,29,277],[102,730,443,147,29],[103,552,443,103,29],[104,441,443,103,29],[105,406,475,29,413],[106,45,524,22,382],[107,134,108,30,277],[108,299,23,255,29],[109,608,23,269,29]];
+const CASE_BY_NO={}; CASES.forEach(r=>CASE_BY_NO[r[0]]=r);
+
+/* ------------------------------------------------------------------
+   COLLECTION GUIDES on the start screen (from the study center).
+   Only the first one has an experience behind Learn more; the others
+   open their overview, and Learn more stays a placeholder, as in the
+   study center prototype. items: [object key or {title,img}, caseNo]
+------------------------------------------------------------------- */
+const AD='https://images.metmuseum.org/CRDImages/ad/web-large/';
+const GUIDES=[
+  { id:'mexico', title:GUIDE.title, live:true,
+    blurb:'Tin-glazed earthenware made in Puebla and other workshops of New Spain, and the cases it sits in.',
+    items:Object.keys(OBJ).map(k=>[k,OBJ[k].caseNo]) },
+  // other guides (from the study center prototype); artist/date for the object modal
+  { id:'silver', title:'Silver by Paul Revere',
+    blurb:'Tankards, teapots, and spoons from Paul Revere’s Boston workshop, and the cases they sit in. A closer look at this group is on its way.',
+    items:[[{title:'Teapot',date:'1796',artist:'Paul Revere Jr.',img:AD+'DP156041.jpg'},6],[{title:'Teapot',date:'ca. 1782',artist:'Paul Revere Jr.',img:AD+'DP105047.jpg'},4],
+           [{title:'Porringer',date:'ca. 1760',artist:'Paul Revere Jr.',img:AD+'DP160773.jpg'},4],[{title:'Sauceboat',date:'ca. 1765',artist:'Paul Revere Jr.',img:AD+'DP108094.jpg'},4],
+           [{title:'Tankard',date:'ca. 1750',artist:'Paul Revere Jr.',img:AD+'DP104476.jpg'},5],[{title:'Tea Urn',date:'1791',artist:'Paul Revere Jr.',img:AD+'DP208084.jpg'},4]] },
+  { id:'glass', title:'Tiffany glass',
+    blurb:'Vases and bowls from Tiffany’s early glass, gathered so you can see where each one sits in the study center. A closer look at this group is on its way.',
+    items:[[{title:'Vase',date:'1893–96',artist:'Louis C. Tiffany',img:AD+'DT190.jpg'},5],[{title:'Vase',date:'1893–96',artist:'Louis C. Tiffany',img:AD+'ADA4845.jpg'},4],
+           [{title:'Vase',date:'1893–96',artist:'Louis C. Tiffany',img:AD+'DT205639.jpg'},103],[{title:'Vase',date:'1893–96',artist:'Louis C. Tiffany',img:AD+'DP207892.jpg'},8]] },
+  { id:'sculpt', title:'American sculpture',
+    blurb:'Portraits and figures by American sculptors, from reliefs along the wall to busts in the floor cases. A closer look at this group is on its way.',
+    items:[[{title:'Diana',date:'1887, cast 1897–98',artist:'Olin Levi Warner',img:AD+'DP-1076-001.jpg'},105],[{title:'The Indian Hunter',date:'ca. 1859',artist:'John Quincy Adams Ward',img:AD+'DP-32850-006.jpg'},33],
+           [{title:'Henry Ward Beecher',date:'1891; cast after 1910',artist:'John Quincy Adams Ward',img:AD+'DP-1073-001.jpg'},34],
+           [{title:'Antigone Pouring a Libation over the Corpse of Her Brother Polynices',date:'1867–70; carved 1870',artist:'William Henry Rinehart',img:AD+'270461.jpg'},28],
+           [{title:'Spring',date:'1856; carved 1874',artist:'William Henry Rinehart',img:AD+'1985.350.jpg'},105]] },
+];
+const itemObj=it=>typeof it[0]==='string' ? OBJ[it[0]] : it[0];
+const YOU_X=727.5, YOU_Y=385;   // kiosk position on the plan (study center)
+
+/* ------------------------------------------------------------------
+   STATE
+   view 'home'  : start screen (study center home)
+   view 'guide' : a collection guide's overview (map framed + guide card)
+   view 'exp'   : the experience (sections on the left)
+     dlg        : current dialogue (1 of 3 … Next), like the 3D hotspots
+------------------------------------------------------------------- */
+const $=id=>document.getElementById(id);
+const qs=new URLSearchParams(location.search);
+const state={ view:'home', guide:null, mode:0, dlg:-1, cardOpen:true, about:false, z:1, panX:0, panY:0, obj:null };
+if(qs.get('view')==='exp'){ state.view='exp'; state.guide='mexico'; state.dlg=0; state.mode=Math.min(2,Math.max(0,+(qs.get('mode')||0)||0)); }
+const curGuide=()=>GUIDES.find(g=>g.id===state.guide);
+
+/* ---------- build cases ---------- */
+const caseEls=CASES.map(r=>{
+  const el=document.createElement('div');
+  el.className='case'+(r[4]>r[3]*2 && r[0]>99 ? ' vert':'');
+  Object.assign(el.style,{left:r[1]+'px',top:r[2]+'px',width:r[3]+'px',height:r[4]+'px'});
+  el.innerHTML='<span class="n">'+r[0]+'</span>';
+  $('cases').appendChild(el); return el;
+});
+
+/* ---------- build guide cards (start screen) ---------- */
+GUIDES.forEach(g=>{
+  const b=document.createElement('button');
+  b.className='row';
+  b.setAttribute('aria-label','Guide: '+g.title+', '+g.items.length+' objects');
+  b.innerHTML='<span class="thumb">'+g.items.slice(0,3).map(it=>'<i style="background-image:url(\''+itemObj(it).img+'\')"></i>').join('')+'</span>'+
+    '<span class="label">'+g.title+'</span><span class="count">'+g.items.length+' objects</span>';
+  b.addEventListener('click',()=>openGuide(g.id));
+  $('guide-list').appendChild(b);
+});
+
+/* ---------- build mode tiles (explorer markup) ---------- */
+const modeEls=SECTIONS.map((s,i)=>{
+  const t=document.createElement('div');
+  t.className='mode-tile'; t.setAttribute('role','tab'); t.tabIndex=0;
+  t.innerHTML='<div class="mode-box"><img alt="" src="'+OBJ[s.thumb].img+'"></div><span class="mode-label">'+s.label+'</span>';
+  t.addEventListener('click',()=>setMode(i,true));
+  t.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setMode(i,true);} });
+  $('modes').appendChild(t); return t;
+});
+const eb=document.createElement('div'); eb.className='mode-eyebrow'; eb.textContent=GUIDE.title;
+modeEls[0].appendChild(eb);
+
+/* ------------------------------------------------------------------
+   LAYOUT: the clear area the map is fitted into, per view
+------------------------------------------------------------------- */
+const rem=()=>parseFloat(getComputedStyle(document.documentElement).fontSize);
+function clearArea(){
+  const W=innerWidth, H=innerHeight-70, mobile=W<=768;
+  if(state.view==='home'){
+    if(mobile) return { x0:16, x1:W-16, y0:16, y1:H*.45 };
+    const r=rem();
+    return { x0:$('col').offsetWidth+2*r, x1:W-$('controls').offsetWidth-1.75*r-2*r, y0:2*r, y1:H-2*r };
+  }
+  if(mobile){
+    return { x0:16, x1:W-16, y0:72, y1:Math.max(200,H-(state.cardOpen?Math.min(H*.6,420):60)) };
+  }
+  const cardW=Math.min(475,W*.38);
+  if(state.view!=='home' && state.obj) return { x0:48, x1:W*.5-48, y0:48, y1:H-48 };   // object modal open: map gets the left half
+  if(state.view==='guide' && !curGuide().live){
+    const e=.75*rem();
+    return { x0:e, x1:W-cardW-e, y0:e, y1:H-e };
+  }
+  // live guide overview + experience share one area (room for the section
+  // list on the left), so selecting Learn more doesn't move the map.
+  // offsetLeft/Width ignore the list's slide-in transform.
+  return { x0:48, x1:W-cardW-48, y0:48, y1:H-48 };
+}
+/* whole plan, "contain", plus the start screen's zoom and pan */
+function homeFrame(){
+  const a=clearArea(), w=a.x1-a.x0, h=a.y1-a.y0;
+  const s0=Math.min(w/PLAN_W,h/PLAN_H), sc=s0*state.z;
+  return { sc, tx:(a.x0+a.x1)/2-PLAN_W/2*sc+state.panX, ty:(a.y0+a.y1)/2-PLAN_H/2*sc+state.panY };
+}
+/* fit a set of case numbers */
+function frameCases(caseNos, minPad, maxZ){
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  caseNos.forEach(c=>{ const r=CASE_BY_NO[c]; minX=Math.min(minX,r[1]); minY=Math.min(minY,r[2]); maxX=Math.max(maxX,r[1]+r[3]); maxY=Math.max(maxY,r[2]+r[4]); });
+  const pad=Math.max(minPad,Math.max(maxX-minX,maxY-minY)*.3);
+  minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
+  const a=clearArea(), w=a.x1-a.x0, h=a.y1-a.y0;
+  const sFit=Math.min(w/PLAN_W,h/PLAN_H);
+  const sc=Math.min(w/(maxX-minX), h/(maxY-minY), sFit*maxZ);
+  return { sc, tx:(a.x0+a.x1)/2-((minX+maxX)/2)*sc, ty:(a.y0+a.y1)/2-((minY+maxY)/2)*sc };
+}
+const frame=(keys,minPad)=>frameCases(keys.map(k=>OBJ[k].caseNo),minPad,4);
+
+/* ------------------------------------------------------------------
+   RENDER
+------------------------------------------------------------------- */
+const SEL_ONE=600, SEL_MANY=300;   // selected object size on screen (px)
+const pinEls={}, PIN_DATA={};   // object key -> pin element currently on the map
+let youRaf=0;
+function placeYou(tx,ty,sc){
+  const x=tx+YOU_X*sc, y=ty+YOU_Y*sc;
+  $('you-dot').style.left=x+'px'; $('you-dot').style.top=y+'px';
+  $('you-are-here').style.left=x+'px'; $('you-are-here').style.top=(y+.875*rem())+'px';
+}
+/* keep the you-are-here pin glued to the plan while the plan eases */
+function trackYou(){
+  cancelAnimationFrame(youRaf);
+  const end=performance.now()+700;
+  const tick=()=>{ const m=new DOMMatrix(getComputedStyle($('plan')).transform); placeYou(m.e,m.f,m.a); if(performance.now()<end) youRaf=requestAnimationFrame(tick); };
+  youRaf=requestAnimationFrame(tick);
+}
+
+function render(){
+  const v=state.view, g=curGuide(), sec=SECTIONS[state.mode];
+  const dlg=(v==='exp' && state.dlg>=0) ? sec.dialogues[state.dlg] : null;
+  const focus=new Set(dlg ? dlg.focus : []);
+  const B=document.body;
+  B.classList.toggle('v-home',v==='home'); B.classList.toggle('v-guide',v==='guide'); B.classList.toggle('v-exp',v==='exp');
+  B.classList.toggle('card-open',v!=='home' && state.cardOpen);
+  B.classList.toggle('about-open',state.about);
+  B.classList.toggle('obj-open',v!=='home' && !!state.obj);
+  modeEls.forEach((t,i)=>{ t.classList.toggle('active',i===state.mode); t.setAttribute('aria-selected',i===state.mode); });
+
+  // what goes on the map, and how it is framed
+  let pinsList=[], F;
+  if(v==='home'){ F=homeFrame(); }
+  else if(v==='guide'){
+    pinsList=g.items.map((it,i)=>({ key:typeof it[0]==='string'?it[0]:g.id+i, o:itemObj(it), caseNo:it[1] }));
+    F=frameCases([...new Set(g.items.map(it=>it[1]))],80,4.5);
+  }else{
+    // same objects and the same map framing in every section and step
+    pinsList=ALL.map(k=>({ key:k, o:OBJ[k], caseNo:OBJ[k].caseNo }));
+    F=frameCases([...new Set(ALL.map(k=>OBJ[k].caseNo))],80,4.5);   // identical to the guide overview
+  }
+  const {sc,tx,ty}=F;
+  const plan=$('plan');
+  const numPx = v==='home' ? .75*rem() : 20;            // case numbers on screen
+  plan.style.setProperty('--inv', numPx/(.6875*rem())/sc);
+  plan.style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')';
+  placeYou(tx,ty,sc);
+  if(!B.classList.contains('no-anim') && !B.classList.contains('is-drag')) trackYou();
+
+  // cases
+  const cnt={}; pinsList.forEach(p=>{ cnt[p.caseNo]=(cnt[p.caseNo]||0)+1; });
+  const focusCases=new Set([...focus].map(k=>OBJ[k].caseNo));
+  CASES.forEach((r,i)=>{
+    const inSet=!!cnt[r[0]];
+    caseEls[i].classList.toggle('on',inSet);
+    caseEls[i].classList.toggle('mk',inSet);
+    caseEls[i].style.opacity = v==='home' ? 1 : !inSet ? .3 : (dlg && !focusCases.has(r[0]) ? .45 : 1);
+  });
+
+  // pins: one element per object, kept for as long as the object stays on
+  // the map (across views, sections, steps and zoom changes) so a photo
+  // moves and resizes instead of disappearing and reappearing. Only objects
+  // that leave the map fade out; only new ones fade in.
+  pinsList.forEach(p=>{ PIN_DATA[p.key]=p; });   // for the object modal
+  const want=new Set(pinsList.map(p=>p.key));
+  Object.keys(pinEls).forEach(k=>{
+    if(want.has(k)) return;
+    const el=pinEls[k]; delete pinEls[k];
+    el.classList.add('out'); el.classList.remove('in','active','picked','hl');
+    setTimeout(()=>el.remove(),450);
+  });
+  pinsList.forEach(p=>{
+    if(pinEls[p.key]) return;
+    const b=document.createElement('button');
+    b.className='obj-pin'; b.dataset.k=p.key; b.dataset.c=p.caseNo;
+    b.setAttribute('aria-label',p.o.title+', Case '+p.caseNo);
+    b.innerHTML='<img alt="" src="'+p.o.img+'"><span class="pin-case">Case '+p.caseNo+'</span>';
+    if(OBJ[p.key]) b.style.setProperty('--img','url("'+p.o.img+'")');   /* V2: blurred backdrop for enlarged photos (Mexican ceramics guide only) */
+    b.addEventListener('click',e=>{ e.stopPropagation(); if(state.view==='guide' || (state.view==='exp' && b.classList.contains('hl'))) openObj(p.key); });
+    $('pins').appendChild(b); pinEls[p.key]=b;
+    requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.add('in')));
+  });
+  Object.values(pinEls).forEach(b=>{ b.style.borderWidth=(2/sc)+'px'; b.style.borderRadius='50%'; /* V2: circular thumbnails */ });
+  // unselected pins: small, stacked along their own case.
+  // selected (dialogue) pins: one grid in the clear area, with a "Case n" label each.
+  const base=56, GAP=base*.15, byCase={}, sel=[];   // same thumbnail size as the guide overview
+  document.querySelectorAll('.obj-pin:not(.out)').forEach(p=>{
+    // hl = highlighted (selectable); active = also enlarged. Step 1 (all objects)
+    // highlights without enlarging, so the photos keep their overview size and place.
+    const hl=focus.has(p.dataset.k), on=hl && !(dlg && dlg.all);
+    p.classList.toggle('hl',hl); p.classList.toggle('active',on);
+    const r=CASE_BY_NO[p.dataset.c];
+    p.style.left=(r[1]+r[3]/2)+'px'; p.style.top=(r[2]+r[4]/2)+'px';
+    if(on) sel.push(p); else (byCase[r[0]]=byCase[r[0]]||[]).push(p);
+  });
+  // V2: pins sharing a case form a compact, balanced honeycomb centred on
+  // the case. Objects fill it in section/shelf order, top to bottom, so the
+  // cluster reads in roughly the order the objects sit in the case.
+  Object.keys(byCase).forEach(c=>{
+    const list=byCase[c];
+    const ord=p=>{ const o=PIN_DATA[p.dataset.k]&&PIN_DATA[p.dataset.k].o; return o&&o.sec ? o.sec.charCodeAt(0)*10+(o.shelf||0) : 0; };
+    list.sort((a,b)=>ord(a)-ord(b));
+    const d=(base+GAP)/sc, cells=hexCells(list.length);
+    list.forEach((p,j)=>{
+      const x=d*cells[j][0], y=d*cells[j][1];
+      p.style.width=p.style.height=(base/sc)+'px';
+      p.style.transform='translate(calc(-50% + '+x+'px), calc(-50% + '+y+'px))';
+    });
+  });
+  document.querySelectorAll('.pin-case').forEach(l=>{ l.style.transform='translate(-50%, '+(10/sc)+'px) scale('+(1/sc)+')'; });
+  if(sel.length){
+    const a=clearArea(), G=16, LAB=0, n=sel.length, max=n===1?SEL_ONE:SEL_MANY;
+    const W=a.x1-a.x0, H=a.y1-a.y0;
+    let best={size:0,cols:1};
+    for(let cols=1;cols<=n;cols++){
+      const rows=Math.ceil(n/cols);
+      const size=Math.min(max,(W-(cols-1)*G)/cols,(H-rows*LAB-(rows-1)*G)/rows);
+      if(size>best.size) best={size,cols};
+    }
+    const {size,cols}=best, rows=Math.ceil(n/cols), cx=(a.x0+a.x1)/2, cy=(a.y0+a.y1)/2;
+    sel.forEach((p,j)=>{
+      const row=Math.floor(j/cols), col=j%cols, inRow=Math.min(cols,n-row*cols);
+      const x=cx+(col-(inRow-1)/2)*(size+G);
+      const y=cy+(row-(rows-1)/2)*(size+LAB+G)-LAB/2;
+      p.style.left=((x-tx)/sc)+'px'; p.style.top=((y-ty)/sc)+'px';
+      p.style.width=p.style.height=(size/sc)+'px';
+      p.style.transform='translate(-50%,-50%)';
+    });
+  }
+  document.querySelector('.mapwrap').classList.toggle('has-active',!!dlg && !dlg.all);
+  document.querySelectorAll('.obj-pin:not(.out)').forEach(p=>p.classList.toggle('picked',p.dataset.k===state.obj));
+  document.querySelector('.mapwrap').classList.toggle('has-pick',!!state.obj);
+  renderObj();
+
+  // card
+  const card=$('card'), next=$('card-next');
+  card.classList.toggle('open',v!=='home' && state.cardOpen && !state.about);
+  card.classList.toggle('is-obj',!!dlg);
+  card.classList.toggle('qr-only',!!(dlg && dlg.qrOnly));
+  $('card-img').hidden=true;
+  $('card-qr').hidden=true;
+  $('card-title').hidden=false; $('card-body').hidden=false;
+  next.classList.remove('is-close','soon');
+  if(v==='guide'){
+    // collection guide overview (study center card)
+    $('card-eyebrow').hidden=false; $('card-eyebrow').textContent='Collection guide';
+    $('card-num').hidden=true;
+    $('card-title').textContent=g.title;
+    $('card-meta').hidden=false; $('card-meta').textContent=g.items.length+' objects';
+    $('card-body').textContent=g.blurb;
+    if(!soonTimer) $('card-next-label').textContent='Learn more';
+    next.classList.toggle('soon',!g.live);
+  }else if(dlg){
+    // dialogue (3D explorer hotspot card): counter, title, body, Next
+    const n=sec.dialogues.length, last=state.dlg===n-1, end=last && state.mode===SECTIONS.length-1;
+    $('card-eyebrow').hidden=true;   // counter, title, body, Next (like the 3D hotspot card)
+    $('card-num').hidden=false; $('card-num').textContent=(state.dlg+1)+' of '+n;
+    $('card-title').textContent=dlg.title;
+    $('card-meta').hidden=true;
+    $('card-body').textContent=dlg.body;
+    $('card-next-label').textContent=end?'Close':'Next';
+    next.classList.toggle('is-close',end);
+    $('card-qr').hidden=!dlg.qrOnly;   // QR only on the final, QR-only step
+    $('card-title').hidden=!dlg.title; $('card-body').hidden=!dlg.body;
+  }
+
+  // start screen zoom buttons
+  $('zoom-in').disabled=state.z>=3; $('zoom-out').disabled=state.z<=1;
+
+  // about
+  $('about-panel').classList.toggle('open',state.about);
+  $('about-panel').setAttribute('aria-hidden',String(!state.about));
+  $('about-btn').setAttribute('aria-expanded',String(state.about));
+}
+
+/* Honeycomb cluster of n circles: even rows of round(√n) circles, every
+   other row shifted half a circle, so each inner circle has six neighbours.
+   A short last row is centred. The block is re-centred on the case, which
+   keeps it balanced (no single circle hanging off a ring).
+   Returns [x, y] in units of one circle-plus-gap, in reading order
+   (top to bottom, left to right). */
+function hexCells(n){
+  const cols=Math.max(1,Math.round(Math.sqrt(n))), rows=Math.ceil(n/cols), out=[];
+  for(let r=0;r<rows;r++){
+    const inRow=Math.min(cols,n-r*cols);
+    const shift=(r%2 ? .5 : 0) + (cols-inRow)/2;   // honeycomb offset; centre a short row
+    for(let c=0;c<inRow;c++) out.push([c+shift, r*Math.sqrt(3)/2]);
+  }
+  const mx=(Math.min(...out.map(p=>p[0]))+Math.max(...out.map(p=>p[0])))/2, my=(rows-1)*Math.sqrt(3)/4;
+  return out.map(p=>[p[0]-mx,p[1]-my]);
+}
+/* ---------- object modal ---------- */
+const miniCases=CASES.map(r=>{
+  const i=document.createElement('i');
+  Object.assign(i.style,{ left:(r[1]/PLAN_W*100)+'%', top:(r[2]/PLAN_H*100)+'%', width:(r[3]/PLAN_W*100)+'%', height:(r[4]/PLAN_H*100)+'%' });
+  $('mini-cases').appendChild(i); return i;
+});
+for(let n=0;n<12;n++){ const c=document.createElement('i'); c.className='bay-cell'; $('bay-grid').appendChild(c); }
+let shownObj=null;
+function renderObj(){
+  const k=state.view!=='home' ? state.obj : null;
+  $('obj-panel').setAttribute('aria-hidden',String(!k));
+  if(!k || k===shownObj) return;
+  shownObj=k;
+  const pd=PIN_DATA[k]; if(!pd) return;
+  const o=Object.assign({},pd.o,{caseNo:pd.caseNo}), t=TOMB[k]||{}, mex=!!OBJ[k];
+  $('obj-img').src=o.img; $('obj-img').alt=o.title;
+  $('obj-title').textContent=o.title;
+  $('obj-label').textContent=[o.title,mex?(t.geo||'Mexico'):o.artist,o.date].filter(Boolean).join(', ')+'. This short label stands in for the text that will introduce the work. A closer reading is on its way.';
+  const rows=[['Title',o.title],['Artist',t.artist||o.artist||(mex?'Unknown':'')],['Geography',t.geo],['Date',o.date],['Medium',t.medium],['Dimensions',t.dims],['Credit line',mex?(t.credit||DEF):'']];
+  $('obj-tomb').innerHTML=rows.filter(r=>r[1]).map(r=>'<dt>'+r[0]+'</dt><dd>'+r[1]+'</dd>').join('');
+  miniCases.forEach((i,n)=>i.classList.toggle('on',CASES[n][0]===o.caseNo));
+  // In the case: real section and shelf (Case 1) when known; otherwise the
+  // study center prototype's 3 x 4 placeholder, by position among the case's objects
+  const L=CASE_LAYOUT[o.caseNo], real=!!(L && o.sec);
+  const cols=real?L.sections.length:3, rowsN=real?L.shelves:4;
+  let col, row;
+  if(real){ col=L.sections.indexOf(o.sec); row=o.shelf-1; }
+  else { const inCase=Object.keys(PIN_DATA).filter(x=>PIN_DATA[x].caseNo===o.caseNo), idx=Math.max(0,inCase.indexOf(k)); col=idx%3; row=Math.floor(idx/3)%4; }
+  const grid=$('bay-grid');
+  grid.style.gridTemplateColumns='repeat('+cols+',1fr)'; grid.style.gridTemplateRows='repeat('+rowsN+',1fr)';
+  grid.style.aspectRatio=real ? (cols*.45/rowsN) : '3/4';
+  grid.style.height=real?'auto':''; grid.style.width=real?'100%':''; grid.style.gap=real?'.15rem':'';
+  while(grid.children.length<cols*rowsN){ const c=document.createElement('i'); grid.appendChild(c); }
+  [...grid.children].forEach((c,n)=>{
+    if(n>=cols*rowsN){ c.style.display='none'; return; } c.style.display='';
+    const b=n%cols, s=Math.floor(n/cols);
+    c.className='bay-cell'+(b===col&&s===row?' is-both':(b===col||s===row)?' is-line':'');
+  });
+  $('mini-cap').textContent='Case '+o.caseNo+' · Gallery 774';
+  $('bay-cap').textContent=real ? 'Section '+o.sec+' · Shelf '+o.shelf : 'Bay '+(col+1)+' · Shelf '+(row+1);
+  $('obj-scroll').scrollTop=0;
+}
+function openObj(k){ state.obj=k; state.about=false; render(); }
+function closeObj(){ state.obj=null; shownObj=null; render(); }
+$('obj-close').addEventListener('click',closeObj);
+
+/* ------------------------------------------------------------------
+   ACTIONS
+------------------------------------------------------------------- */
+/* swap card contents with a short cross-fade, like the hotspot cards */
+function withFade(fn){
+  const card=$('card');
+  if(!card.classList.contains('open')){ fn(); render(); return; }
+  card.classList.add('fading');
+  setTimeout(()=>{ fn(); render(); card.classList.remove('fading'); },200);
+}
+function clearSoon(){ clearTimeout(soonTimer); soonTimer=0; }
+function goHome(){ clearSoon(); withFade(()=>Object.assign(state,{ obj:null, view:'home', guide:null, dlg:-1, about:false, z:1, panX:0, panY:0 })); }
+function openGuide(id){ clearSoon(); withFade(()=>Object.assign(state,{ obj:null, view:'guide', guide:id, dlg:-1, cardOpen:true, about:false })); }
+function enterExp(){ withFade(()=>Object.assign(state,{ obj:null, view:'exp', guide:'mexico', mode:0, dlg:0, cardOpen:true, about:false })); }
+/* Switching sections always starts the new section at step 1. */
+function setMode(i){
+  if(state.view!=='exp' || i===state.mode) return;
+  withFade(()=>{ state.obj=null; state.mode=i; state.dlg=0; state.cardOpen=true; state.about=false; });
+}
+function openDlg(i){ withFade(()=>{ state.obj=null; state.dlg=i; state.cardOpen=true; state.about=false; }); }
+/* leaving the dialogues returns to the guide overview */
+function toOverview(){ withFade(()=>{ state.obj=null; state.view='guide'; state.dlg=-1; state.cardOpen=true; }); }
+let soonTimer=0;
+$('card-next').addEventListener('click',()=>{
+  if(state.view==='guide'){
+    if(curGuide().live) return enterExp();
+    // other guides: Learn more is a placeholder, as in the study center
+    clearTimeout(soonTimer); $('card-next-label').textContent='Coming soon';
+    soonTimer=setTimeout(()=>{ soonTimer=0; $('card-next-label').textContent='Learn more'; },1600);
+    return;
+  }
+  const n=SECTIONS[state.mode].dialogues.length;
+  if(state.dlg<n-1) openDlg(state.dlg+1);
+  else if(state.mode<SECTIONS.length-1) withFade(()=>{ state.obj=null; state.mode++; state.dlg=0; });   // on to the next section
+  else toOverview();
+});
+/* X steps back one level: dialogue → section card → guide overview → start screen */
+function back(){
+  if(state.about){ state.about=false; render(); }
+  else if(state.obj) closeObj();
+  else if(state.view==='exp') toOverview();
+  else if(state.view==='guide') goHome();
+}
+$('card-close').addEventListener('click',back);
+$('about-btn').addEventListener('click',()=>{ state.about=!state.about; render(); });
+$('about-panel-close').addEventListener('click',()=>{ state.about=false; render(); });
+$('wordmark').addEventListener('click',goHome);
+$('gallery-location').addEventListener('click',e=>{ e.preventDefault(); goHome(); });
+addEventListener('keydown',e=>{
+  if(e.key==='Escape') back();
+  if(state.view!=='exp') return;
+  if(e.key==='ArrowRight' && state.dlg>=0) $('card-next').click();
+  if(e.key==='ArrowLeft'){
+    if(state.dlg>0) openDlg(state.dlg-1);
+    else if(state.mode>0) withFade(()=>{ state.obj=null; state.mode--; state.dlg=SECTIONS[state.mode].dialogues.length-1; });
+  }
+});
+
+/* start screen: zoom buttons and drag to pan */
+$('zoom-in').addEventListener('click',()=>{ state.z=Math.min(3,state.z+.5); state.panX*=1; render(); });
+$('zoom-out').addEventListener('click',()=>{ state.z=Math.max(1,state.z-.5); if(state.z===1){ state.panX=0; state.panY=0; } render(); });
+$('zoom-reset').addEventListener('click',()=>{ Object.assign(state,{z:1,panX:0,panY:0}); render(); });
+(function(){
+  const wrap=document.querySelector('.mapwrap'); let drag=null;
+  wrap.addEventListener('pointerdown',e=>{
+    if(state.view!=='home') return;
+    drag={ x:e.clientX, y:e.clientY, px:state.panX, py:state.panY }; wrap.setPointerCapture(e.pointerId);
+  });
+  wrap.addEventListener('pointermove',e=>{
+    if(!drag) return;
+    const dx=e.clientX-drag.x, dy=e.clientY-drag.y;
+    if(!document.body.classList.contains('is-drag') && Math.hypot(dx,dy)<4) return;
+    document.body.classList.add('is-drag');
+    const lim=innerWidth*.5*state.z;
+    state.panX=Math.max(-lim,Math.min(lim,drag.px+dx)); state.panY=Math.max(-lim,Math.min(lim,drag.py+dy));
+    render();
+  });
+  const end=()=>{ drag=null; document.body.classList.remove('is-drag'); };
+  wrap.addEventListener('pointerup',end); wrap.addEventListener('pointercancel',end);
+})();
+
+let rz; addEventListener('resize',()=>{
+  document.body.classList.add('no-anim'); render();
+  clearTimeout(rz); rz=setTimeout(()=>document.body.classList.remove('no-anim'),120);
+});
+
+/* first paint without the slide, then let things animate */
+document.body.classList.add('no-anim');
+render();
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.remove('no-anim')));
+</script>
+</body>
+</html>

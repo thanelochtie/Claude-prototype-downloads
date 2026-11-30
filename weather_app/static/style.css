@@ -1,0 +1,267 @@
+@import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap");
+
+:root {
+  color-scheme: light;
+  font-family: "DM Sans", sans-serif;
+  color: #17243b;
+  background: #f4f7fb;
+  font-synthesis: none;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(ellipse at 12% 4%, rgb(213 230 255 / 72%), transparent 34rem),
+    #f4f7fb;
+}
+
+.weather-app {
+  width: min(100% - 40px, 560px);
+  margin: 0 auto;
+  padding: 82px 0 32px;
+}
+
+.intro {
+  margin-bottom: 36px;
+}
+
+.eyebrow {
+  margin: 0 0 10px;
+  color: #75839b;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+}
+
+h1,
+h2,
+p {
+  margin-top: 0;
+}
+
+h1,
+h2,
+.temperature {
+  font-family: "Manrope", sans-serif;
+}
+
+h1 {
+  margin-bottom: 10px;
+  font-size: clamp(2.2rem, 8vw, 3.2rem);
+  line-height: 1.12;
+  letter-spacing: -0.06em;
+}
+
+h1 span {
+  color: #6a84b5;
+}
+
+.subtitle {
+  margin-bottom: 0;
+  color: #718099;
+  font-size: 1rem;
+}
+
+.search {
+  margin-bottom: 24px;
+}
+
+.search label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
+.search-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.search input {
+  width: 100%;
+  min-width: 0;
+  padding: 14px 16px;
+  border: 1px solid #dfe6f0;
+  border-radius: 12px;
+  outline: none;
+  background: #fff;
+  color: #17243b;
+  font: inherit;
+  box-shadow: 0 4px 16px rgb(34 54 88 / 4%);
+}
+
+.search input:focus {
+  border-color: #7093d1;
+  box-shadow: 0 0 0 3px rgb(112 147 209 / 18%);
+}
+
+.search button {
+  flex: 0 0 auto;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 12px;
+  background: #355d9b;
+  color: #fff;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 150ms ease, transform 150ms ease;
+}
+
+.search button:hover {
+  transform: translateY(-1px);
+  background: #294d84;
+}
+
+.search button span {
+  padding-left: 5px;
+}
+
+.message {
+  padding: 13px 15px;
+  border-radius: 10px;
+  font-size: 0.92rem;
+}
+
+.error {
+  border: 1px solid #f1c9c5;
+  background: #fff3f1;
+  color: #9c3931;
+}
+
+.weather-card {
+  padding: 26px;
+  overflow: hidden;
+  border: 1px solid rgb(255 255 255 / 85%);
+  border-radius: 22px;
+  background: linear-gradient(145deg, #fff, #f8faff);
+  box-shadow: 0 18px 50px rgb(42 65 102 / 9%);
+}
+
+.weather-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+h2 {
+  margin-bottom: 0;
+  font-size: 1.35rem;
+  letter-spacing: -0.03em;
+}
+
+.weather-icon {
+  font-size: 2.7rem;
+  line-height: 1;
+}
+
+.condition {
+  margin: 17px 0 0;
+  color: #718099;
+}
+
+.temperature {
+  margin: 0;
+  font-size: 5rem;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.08em;
+}
+
+.temperature span {
+  margin-left: 3px;
+  color: #718099;
+  font-size: 2rem;
+  vertical-align: 1.1em;
+  letter-spacing: -0.04em;
+}
+
+.feels-like {
+  margin: 1px 0 24px;
+  color: #718099;
+  font-size: 0.9rem;
+}
+
+.details {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 12px;
+  padding-top: 19px;
+  border-top: 1px solid #e8edf4;
+}
+
+.details > div {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+}
+
+.detail-icon {
+  grid-row: span 2;
+  font-size: 1.2rem;
+}
+
+.detail-label {
+  color: #8390a5;
+  font-size: 0.76rem;
+}
+
+.details strong {
+  font-size: 0.9rem;
+}
+
+.empty-state {
+  display: grid;
+  min-height: 180px;
+  place-content: center;
+  justify-items: center;
+  border: 1px dashed #d6dfec;
+  border-radius: 20px;
+  color: #8693a8;
+}
+
+.empty-state span {
+  margin-bottom: 8px;
+  font-size: 2rem;
+}
+
+.empty-state p {
+  margin-bottom: 0;
+  font-size: 0.9rem;
+}
+
+footer {
+  margin-top: 26px;
+  color: #98a3b4;
+  font-size: 0.76rem;
+  text-align: center;
+}
+
+@media (max-width: 480px) {
+  .weather-app {
+    width: min(100% - 28px, 560px);
+    padding-top: 56px;
+  }
+
+  .search-controls {
+    flex-direction: column;
+  }
+
+  .search button {
+    min-height: 48px;
+  }
+
+  .weather-card {
+    padding: 22px;
+  }
+}

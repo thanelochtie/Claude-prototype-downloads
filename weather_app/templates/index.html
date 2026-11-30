@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f7fb">
+    <title>Weather Now</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  </head>
+  <body>
+    <main class="weather-app">
+      <header class="intro">
+        <p class="eyebrow">YOUR LOCAL FORECAST</p>
+        <h1>Weather, <span>at a glance.</span></h1>
+        <p class="subtitle">Find current conditions for any city.</p>
+      </header>
+
+      <form class="search" method="post">
+        <label for="city">City</label>
+        <div class="search-controls">
+          <input
+            id="city"
+            name="city"
+            type="text"
+            placeholder="Try Tokyo or New York"
+            value="{{ city }}"
+            maxlength="100"
+            autocomplete="address-level2"
+            required
+          >
+          <button type="submit">Get weather <span aria-hidden="true">→</span></button>
+        </div>
+      </form>
+
+      {% if error %}
+        <p class="message error" role="alert">{{ error }}</p>
+      {% endif %}
+
+      {% if weather %}
+        <section class="weather-card" aria-label="Current weather for {{ weather.city }}">
+          <div class="weather-heading">
+            <div>
+              <p class="eyebrow">CURRENT WEATHER</p>
+              <h2>{{ weather.city }}</h2>
+            </div>
+            <span class="weather-icon" role="img" aria-label="{{ weather.description }}">
+              {{ weather.icon }}
+            </span>
+          </div>
+          <p class="condition">{{ weather.description }}</p>
+          <p class="temperature">{{ weather.temperature }}<span>°C</span></p>
+          <p class="feels-like">Feels like {{ weather.feels_like }}°C</p>
+
+          <div class="details">
+            <div>
+              <span class="detail-icon" aria-hidden="true">💧</span>
+              <span class="detail-label">Humidity</span>
+              <strong>{{ weather.humidity }}%</strong>
+            </div>
+            <div>
+              <span class="detail-icon" aria-hidden="true">💨</span>
+              <span class="detail-label">Wind</span>
+              <strong>{{ weather.wind_speed }} km/h</strong>
+            </div>
+          </div>
+        </section>
+      {% else %}
+        <div class="empty-state" aria-hidden="true">
+          <span>☀️</span>
+          <p>Your forecast will show up here.</p>
+        </div>
+      {% endif %}
+
+      <footer>Weather data by Open-Meteo</footer>
+    </main>
+  </body>
+</html>

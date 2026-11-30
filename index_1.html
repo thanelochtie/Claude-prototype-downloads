@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"/>
+<title>Collection Guide Explorer · Silver by Paul Revere</title>
+<!--
+  Collection Guide Explorer
+  A version of the 3D object explorer (object-explorer/index.html) where the
+  3D model is replaced by the Luce Study Center map in its Collection Guide
+  state (study-center/index.html). Drop this folder next to /shared,
+  /object-explorer and /study-center in met-gallery-interactive; it reuses
+  their chrome, mode-tile styles, floor plan and Great Hall backdrop.
+
+  Three sections take the place of the explorer's view modes. Each section
+  reframes the map on its own cases, drops photo pins (the "hotspots"), and
+  swaps the right-hand Collection Guide card. Pins open object cards that
+  step through with Next, like the 3D hotspot cards.
+
+  All section and object copy is placeholder, pending curatorial review.
+-->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+<link rel="stylesheet" href="../shared/chrome.css"/>
+<link rel="stylesheet" href="../object-explorer/explorer.css"/>
+<style>
+:root{
+  --nav-h:70px;
+  --accent:#e02020;
+  --border-card:#6d6d6d;
+  --w75:rgba(255,255,255,.75);
+}
+body{ background:#000; }
+#bg-canvas{ position:fixed; inset:0; width:100%; height:100%; z-index:0; pointer-events:none; filter:blur(24px); transform:scale(1.05); }
+
+/* ---------- map stage (replaces the 3D canvas) ---------- */
+.mapwrap{ position:absolute; left:0; top:0; right:0; bottom:var(--nav-h); overflow:hidden; z-index:2; }
+#plan{
+  --inv:1.5;
+  position:absolute; left:0; top:0; width:1020px; height:1024px; transform-origin:0 0;
+  background:url('../study-center/map_luce_center.png') 0 0 / 100% 100% no-repeat;
+  transition:transform var(--slow);
+}
+.no-anim #plan{ transition:none; }
+
+/* cases: same treatment as the study center */
+.case{
+  position:absolute; box-sizing:border-box; border:3px solid #6d6d6d; border-radius:1px; padding:0;
+  background:#484848; color:#b8b8b8; display:flex; align-items:center; justify-content:center;
+  font:500 calc(.6875rem * var(--inv))/1 Inter,sans-serif; letter-spacing:.02em;
+  transition:opacity var(--med), background-color var(--med), border-color var(--med), color var(--med), box-shadow var(--med);
+}
+.case .n{ pointer-events:none; transition:opacity var(--med); }
+.case.vert .n{ writing-mode:vertical-rl; }
+.case.mk .n{ opacity:0; }
+.case.on{ z-index:1; background:#b8b8b8; border-color:#fff; color:#222; font-weight:700; box-shadow:0 0 0 1px #fff, 0 0 8px rgba(255,255,255,.3); }
+
+/* object pins = this page's hotspots */
+.obj-pin{
+  position:absolute; z-index:4; border-radius:4px; overflow:hidden; padding:0; cursor:pointer;
+  background:#111; border:2px solid #fff; box-shadow:0 .125rem .75rem rgba(0,0,0,.45);
+  opacity:0; -webkit-tap-highlight-color:transparent;
+  transition:opacity 400ms ease, filter var(--med), box-shadow var(--med), outline-color var(--med);
+  outline:3px solid transparent; outline-offset:2px;
+}
+.obj-pin.in{ opacity:1; }
+.obj-pin img{ width:100%; height:100%; object-fit:cover; display:block; pointer-events:none; }
+.obj-pin:hover{ box-shadow:0 0 0 2px rgba(255,255,255,.35), 0 .25rem 1rem rgba(0,0,0,.5); }
+.has-active .obj-pin{ filter:brightness(.55); }
+.has-active .obj-pin.active{ filter:none; outline-color:var(--accent); }
+.obj-pin .pin-n{
+  position:absolute; right:3px; bottom:3px; min-width:20px; height:20px; border-radius:999px; padding:0 5px;
+  background:#000; color:#fff; font:600 11px/20px Inter,sans-serif; text-align:center; pointer-events:none;
+}
+
+/* soft scrim so the mode tiles read over the full-bleed map */
+#amb{ position:absolute; left:0; top:0; bottom:var(--nav-h); width:520px; z-index:3; pointer-events:none;
+  background:linear-gradient(90deg, rgba(0,0,0,.8) 0%, rgba(0,0,0,.55) 55%, rgba(0,0,0,0) 100%); }
+@media(max-width:768px){ #amb{ display:none; } }
+
+/* ---------- mode tiles: explorer styles, plus image fill ---------- */
+#modes{ z-index:10; }
+.mode-box img{ width:100%; height:100%; object-fit:cover; display:block; background:#e9e7e3; }
+.mode-label{ max-width:250px; line-height:1.25; }
+.mode-eyebrow{
+  position:absolute; left:4px; top:-34px; font:500 13px/1 Inter,sans-serif; letter-spacing:.08em;
+  text-transform:uppercase; color:var(--w50); white-space:nowrap; pointer-events:none;
+}
+
+/* ---------- right card: Collection Guide state + object state ---------- */
+#card{ gap:16px; }
+.no-anim #card{ transition:none; }
+#card .eyebrow{ margin:0; font:500 13px/1.2 Inter,sans-serif; letter-spacing:.08em; text-transform:uppercase; color:var(--w75); padding-right:48px; }
+#card-meta{ font-size:14px; letter-spacing:.04em; color:var(--w50); margin-top:-6px; }
+#card-footer{ justify-content:flex-start; margin-top:4px; }
+#card.is-obj #card-footer{ justify-content:flex-end; }
+#card-img img{ background:#e9e7e3; object-fit:contain !important; }
+#card-img[hidden], #card-meta[hidden], #card-num[hidden]{ display:none; }
+#card .swap{ transition:opacity 220ms ease; }
+#card.fading .swap{ opacity:0; }
+.placeholder-note{ font-size:12px; color:rgba(255,255,255,.4); letter-spacing:.02em; }
+
+/* About panel */
+#about-panel .about-section p{ font-size:18px; }
+
+@media(max-width:768px){
+  .mode-eyebrow{ display:none; }
+  #card-img img{ max-height:14vh; }
+}
+</style>
+</head>
+<body>
+<canvas id="bg-canvas"></canvas>
+
+<!-- MAP STAGE: stands in for the 3D model -->
+<div class="mapwrap" aria-label="Luce Center map">
+  <div id="plan">
+    <div id="cases"></div>
+    <div id="pins"></div>
+  </div>
+</div>
+
+<div id="amb"></div>
+
+<!-- SECTIONS: the explorer's view modes -->
+<div id="modes" role="tablist" aria-label="Guide sections"></div>
+
+<!-- RIGHT CARD -->
+<section id="card" aria-live="polite">
+  <button id="card-close" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+  <div class="swap" style="display:flex;flex-direction:column;gap:16px">
+    <p class="eyebrow" id="card-eyebrow">Collection guide</p>
+    <div id="card-num" hidden></div>
+    <h2 id="card-title"></h2>
+    <div id="card-meta"></div>
+    <div id="card-img" hidden><div class="card-img-stage"><img id="card-img-el" alt=""></div></div>
+    <p id="card-body"></p>
+  </div>
+  <div id="card-footer">
+    <button id="card-next"><span id="card-next-label">Learn more</span><span id="card-next-icon"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about-panel" aria-hidden="true">
+  <button id="about-panel-close" aria-label="Close"><svg viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M2 2l10 10M12 2L2 12"/></svg></button>
+  <h2 id="about-panel-title">About this guide</h2>
+  <div id="about-panel-body">
+    <div class="about-section"><div class="about-section-title">How to use</div><p>Pick a section on the left. The map moves to the cases that tell that part of the story. Tap a photo on the map to read about the object.</p></div>
+    <div class="about-section"><div class="about-section-title">Note</div><p>Prototype. Section and object text is placeholder and needs curatorial review.</p></div>
+  </div>
+</section>
+
+<!-- GLOBAL NAV -->
+<nav id="global-nav">
+  <img id="wordmark" src="../shared/wordmark.svg" alt="The Met">
+  <div id="nav-right">
+    <a id="gallery-location" href="../study-center/index.html">You are in Gallery 774
+      <svg width="12" height="15" viewBox="0 0 12 15" fill="currentColor" aria-hidden="true"><path d="M6 0a6 6 0 0 0-6 6c0 4.5 6 9 6 9s6-4.5 6-9a6 6 0 0 0-6-6zm0 8.25A2.25 2.25 0 1 1 6 3.75a2.25 2.25 0 0 1 0 4.5z"/></svg></a>
+    <div id="nav-divider"></div>
+    <button id="about-btn" aria-expanded="false">About
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7v4.5M8 4.6v.1" stroke-linecap="round"/></svg></button>
+  </div>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script>
+/* Great Hall backdrop, dimmed and blurred (same as the study center). */
+(function(){
+  if(!window.THREE) return;
+  const canvas=document.getElementById('bg-canvas');
+  const renderer=new THREE.WebGLRenderer({canvas,antialias:false});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,1));
+  const scene=new THREE.Scene(), camera=new THREE.PerspectiveCamera(75,1,.1,100);
+  function size(){ renderer.setSize(innerWidth,innerHeight); camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); }
+  size(); addEventListener('resize',size);
+  const tex=new THREE.TextureLoader().load('../object-explorer/images/greathall_skybox.png');
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(50,64,32),new THREE.MeshBasicMaterial({map:tex,side:THREE.BackSide})));
+  scene.add(new THREE.Mesh(new THREE.SphereGeometry(49,32,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.75,side:THREE.BackSide})));
+  const clock=new THREE.Clock(); let yaw=0;
+  (function tick(){ requestAnimationFrame(tick); yaw+=clock.getDelta()*.012; camera.rotation.y=yaw; renderer.render(scene,camera); })();
+})();
+</script>
+<script>
+/* ------------------------------------------------------------------
+   DATA
+   Objects: Met Collection API (same records as the study center).
+   caseNo = prototype Luce placement, matching the study center.
+   COPY IS PLACEHOLDER: needs curatorial review.
+------------------------------------------------------------------- */
+const IMG='https://images.metmuseum.org/CRDImages/ad/web-large/';
+const OBJ={
+  teapotStand:{ title:'Teapot Stand', date:'1796', img:IMG+'DP245842.jpg', caseNo:103 },
+  teapot1796: { title:'Teapot',       date:'1796', img:IMG+'DP156041.jpg', caseNo:6 },
+  teapot1782: { title:'Teapot',       date:'ca. 1782', img:IMG+'DP105047.jpg', caseNo:4 },
+  porringer:  { title:'Porringer',    date:'ca. 1760', img:IMG+'DP160773.jpg', caseNo:4 },
+  sauceboat:  { title:'Sauceboat',    date:'ca. 1765', img:IMG+'DP108094.jpg', caseNo:4 },
+  tankard1750:{ title:'Tankard',      date:'ca. 1750', img:IMG+'DP104476.jpg', caseNo:5 },
+  teaUrn:     { title:'Tea Urn',      date:'1791', img:IMG+'DP208084.jpg', caseNo:4 },
+  tankard1795:{ title:'Tankard',      date:'ca. 1795', img:IMG+'DP104479.jpg', caseNo:4 },
+  cann:       { title:'Cann',         date:'1783', img:IMG+'DP105882.jpg', caseNo:8 },
+};
+
+const GUIDE={ title:'Silver by Paul Revere', maker:'Paul Revere Jr.' };
+
+const SECTIONS=[
+  { id:'materials', label:'Materials and techniques', thumb:'teapot1796',
+    body:'Revere shaped silver by hand: hammering sheets into hollow forms, casting handles and feet, and cutting ornament into the surface. Later he rolled his own sheet silver, which changed what his teapots could look like.',
+    items:[
+      ['tankard1750','Raised from a flat disk of silver, hammered over an iron stake course after course until the walls rose into a cylinder. The lid, hinge, and handle were made separately and soldered on.'],
+      ['porringer','The bowl was raised; the pierced handle was cast in a mold, then filed and soldered to the rim. Casting let the shop repeat a handle pattern from one porringer to the next.'],
+      ['teapot1796','Rather than raising the body, the shop bent rolled sheet silver into a fluted oval and seamed it. Thin, even sheet made this crisp Neoclassical shape practical.'],
+      ['teaUrn','Bright-cut engraving, made with shallow angled cuts that flash in the light, decorates the surface. The technique was fashionable in the years after the Revolution.'],
+    ]},
+  { id:'production', label:'Centers of production', thumb:'teapotStand',
+    body:'Every object here came from one workshop in Boston’s North End. Revere’s shop sat within a busy network of Boston silversmiths, engravers, and suppliers, and his account books record who ordered what.',
+    items:[
+      ['teapot1782','Made just after the Revolution, as Boston’s trade recovered and orders for tea equipage returned to Revere’s shop.'],
+      ['cann','Canns, small drinking mugs, were staples of a colonial silver shop. Customers often brought in worn or old-fashioned silver to be melted down and refashioned.'],
+      ['teapotStand','Made to go with a teapot, the stand protected a polished tabletop from heat. Matching pieces show the shop producing coordinated sets for one household.'],
+      ['tankard1795','By the 1790s Revere was moving beyond silver into other metals; in 1801 he opened a copper rolling mill in Canton, Massachusetts.'],
+    ]},
+  { id:'forms', label:'Forms, influences, and daily use', thumb:'sauceboat',
+    body:'Revere’s forms track London fashion, from the curving Rococo of the 1760s to the clean Neoclassical lines of the 1790s, while serving the drinks, meals, and tea of New England households.',
+    items:[
+      ['sauceboat','Scrolled handle and shell-topped legs follow the Rococo taste imported from London. A sauceboat carried gravy or sauce to the dining table.'],
+      ['porringer','A shallow bowl for porridge, broth, and soft foods, the porringer was one of the most common everyday forms in colonial silver.'],
+      ['teaUrn','Shaped like a classical urn, it reflects the Neoclassical style that took hold after the Revolution. It held hot water for refilling the teapot at the table.'],
+      ['teapot1796','Tea was a social ritual. A fluted teapot on its matching stand signaled a household’s taste and prosperity.'],
+    ]},
+];
+
+/* Luce floor plan (from the study center): [case, x, y, w, h, zone] in plan pixels */
+const PLAN_W=1020, PLAN_H=1024;
+const CASES=[[1,765,264,30,121],[2,713,264,29,121],[3,661,264,29,121],[4,608,264,29,121],[5,765,108,30,126],[6,713,108,29,126],[7,661,108,29,126],[8,608,108,29,126],[9,401,108,150,21],[10,401,150,150,22],[11,401,193,150,22],[12,401,236,150,21],[13,401,278,150,22],[14,401,321,150,22],[15,401,364,150,21],[16,214,108,150,21],[17,214,150,150,22],[18,214,193,150,22],[19,214,236,150,21],[20,214,278,150,22],[21,214,321,150,22],[22,214,364,150,21],[23,214,473,150,27],[24,214,524,150,27],[25,214,574,150,27],[26,214,625,150,28],[27,213,676,151,27],[28,213,727,151,27],[29,213,777,150,27],[30,214,828,150,27],[31,98,574,95,27],[32,98,625,95,28],[33,98,676,95,27],[34,98,727,95,27],[35,98,777,95,27],[36,98,828,96,27],[37,44,991,205,27],[38,98,878,95,28],[101,846,108,29,277],[102,730,443,147,29],[103,552,443,103,29],[104,441,443,103,29],[105,406,475,29,413],[106,45,524,22,382],[107,134,108,30,277],[108,299,23,255,29],[109,608,23,269,29]];
+const CASE_BY_NO={}; CASES.forEach(r=>CASE_BY_NO[r[0]]=r);
+
+/* ------------------------------------------------------------------
+   STATE
+------------------------------------------------------------------- */
+const $=id=>document.getElementById(id);
+const state={ mode:+(new URLSearchParams(location.search).get('mode')||0)||0, obj:-1, cardOpen:true, about:false };
+if(state.mode<0||state.mode>2) state.mode=0;
+
+/* ---------- build cases ---------- */
+const caseEls=CASES.map(r=>{
+  const el=document.createElement('div');
+  el.className='case'+(r[4]>r[3]*2 && r[0]>99 ? ' vert':'');
+  Object.assign(el.style,{left:r[1]+'px',top:r[2]+'px',width:r[3]+'px',height:r[4]+'px'});
+  el.innerHTML='<span class="n">'+r[0]+'</span>';
+  $('cases').appendChild(el); return el;
+});
+
+/* ---------- build mode tiles (explorer markup) ---------- */
+const modeEls=SECTIONS.map((s,i)=>{
+  const t=document.createElement('div');
+  t.className='mode-tile'; t.setAttribute('role','tab'); t.tabIndex=0;
+  t.innerHTML='<div class="mode-box"><img alt="" src="'+OBJ[s.thumb].img+'"></div><span class="mode-label">'+s.label+'</span>';
+  t.addEventListener('click',()=>setMode(i,true));
+  t.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); setMode(i,true);} });
+  $('modes').appendChild(t); return t;
+});
+const eb=document.createElement('div'); eb.className='mode-eyebrow'; eb.textContent=GUIDE.title;
+modeEls[0].appendChild(eb);
+
+/* ------------------------------------------------------------------
+   LAYOUT: fit the current section's cases into the clear area between
+   the mode tiles and the card (desktop), or above the mode carousel (mobile).
+------------------------------------------------------------------- */
+function clearArea(){
+  const W=innerWidth, H=innerHeight-70;
+  if(W<=768){
+    return { x0:16, x1:W-16, y0:72, y1:Math.max(200,H-(state.cardOpen?Math.min(H*.6,420):60)) };
+  }
+  const m=$('modes').getBoundingClientRect();
+  const cardW=Math.min(475,W*.38);
+  return { x0:m.right+48, x1:W-cardW-48, y0:48, y1:H-48 };
+}
+function frame(){
+  const s=SECTIONS[state.mode];
+  let minX=1e9,minY=1e9,maxX=-1e9,maxY=-1e9;
+  s.items.forEach(([k])=>{ const r=CASE_BY_NO[OBJ[k].caseNo]; minX=Math.min(minX,r[1]); minY=Math.min(minY,r[2]); maxX=Math.max(maxX,r[1]+r[3]); maxY=Math.max(maxY,r[2]+r[4]); });
+  const pad=Math.max(90,Math.max(maxX-minX,maxY-minY)*.3);
+  minX-=pad; minY-=pad; maxX+=pad; maxY+=pad;
+  const a=clearArea(), w=a.x1-a.x0, h=a.y1-a.y0;
+  const sFit=Math.min(w/PLAN_W,h/PLAN_H);
+  const sc=Math.min(w/(maxX-minX), h/(maxY-minY), sFit*4.5);
+  const tx=(a.x0+a.x1)/2-((minX+maxX)/2)*sc, ty=(a.y0+a.y1)/2-((minY+maxY)/2)*sc;
+  return { sc, tx, ty };
+}
+
+/* ------------------------------------------------------------------
+   RENDER
+------------------------------------------------------------------- */
+let pinKey='';
+function render(){
+  const sec=SECTIONS[state.mode];
+  document.body.classList.toggle('card-open',state.cardOpen);
+  document.body.classList.toggle('about-open',state.about);
+
+  // tiles
+  modeEls.forEach((t,i)=>{ t.classList.toggle('active',i===state.mode); t.setAttribute('aria-selected',i===state.mode); });
+
+  // map transform
+  const {sc,tx,ty}=frame();
+  const plan=$('plan');
+  plan.style.setProperty('--inv',(20/11)/sc);   // case numbers ~20px on screen
+  plan.style.transform='translate('+tx+'px,'+ty+'px) scale('+sc+')';
+
+  // cases on/off
+  const cnt={}; sec.items.forEach(([k])=>{ const c=OBJ[k].caseNo; cnt[c]=(cnt[c]||0)+1; });
+  CASES.forEach((r,i)=>{ const on=!!cnt[r[0]]; caseEls[i].classList.toggle('on',on); caseEls[i].classList.toggle('mk',on); caseEls[i].style.opacity=on?1:.3; });
+
+  // pins (rebuilt per section / scale)
+  const key=state.mode+'@'+Math.round(sc*40);
+  if(key!==pinKey){
+    pinKey=key;
+    const host=$('pins'); host.innerHTML='';
+    const pin=Math.min(64,Math.max(44,innerWidth*.035))/sc, gap=pin*1.15, seen={};
+    sec.items.forEach(([k],i)=>{
+      const o=OBJ[k], r=CASE_BY_NO[o.caseNo];
+      const j=seen[o.caseNo]||0; seen[o.caseNo]=j+1;
+      const step=j-(cnt[o.caseNo]-1)/2, vertical=r[4]>r[3];
+      const b=document.createElement('button');
+      b.className='obj-pin'; b.dataset.i=i;
+      b.setAttribute('aria-label',o.title+', '+o.date+', Case '+o.caseNo);
+      b.innerHTML='<img alt="" src="'+o.img+'"><span class="pin-n" style="transform:scale('+(1/sc)+');transform-origin:100% 100%">'+(i+1)+'</span>';
+      Object.assign(b.style,{left:(r[1]+r[3]/2)+'px',top:(r[2]+r[4]/2)+'px',width:pin+'px',height:pin+'px',borderWidth:(2/sc)+'px',borderRadius:(4/sc)+'px',outlineWidth:(3/sc)+'px',outlineOffset:(2/sc)+'px'});
+      b.style.transform='translate(calc(-50% + '+(vertical?0:step*gap)+'px), calc(-50% + '+(vertical?step*gap:0)+'px))';
+      b.addEventListener('click',e=>{ e.stopPropagation(); openObj(i); });
+      host.appendChild(b);
+      setTimeout(()=>b.classList.add('in'),120+i*90);
+    });
+  }
+  document.querySelectorAll('.obj-pin').forEach(p=>p.classList.toggle('active',+p.dataset.i===state.obj));
+  $('pins').parentElement.parentElement.classList.toggle('has-active',state.obj>=0);
+
+  // card
+  const card=$('card');
+  card.classList.toggle('open',state.cardOpen && !state.about);
+  card.classList.toggle('is-obj',state.obj>=0);
+  const next=$('card-next');
+  if(state.obj<0){
+    $('card-eyebrow').textContent='Collection guide · '+GUIDE.title;
+    $('card-num').hidden=true;
+    $('card-title').textContent=sec.label;
+    $('card-meta').hidden=false;
+    $('card-meta').textContent=sec.items.length+' objects';
+    $('card-img').hidden=true;
+    $('card-body').textContent=sec.body;
+    $('card-next-label').textContent='Learn more';
+    next.classList.remove('is-close');
+  }else{
+    const [k,txt]=sec.items[state.obj], o=OBJ[k], last=state.obj===sec.items.length-1;
+    $('card-eyebrow').textContent=sec.label;
+    $('card-num').hidden=false;
+    $('card-num').textContent=(state.obj+1)+' / '+sec.items.length;
+    $('card-title').textContent=o.title+', '+o.date;
+    $('card-meta').hidden=false;
+    $('card-meta').textContent=GUIDE.maker+' · Case '+o.caseNo;
+    $('card-img').hidden=false;
+    $('card-img-el').src=o.img; $('card-img-el').alt=o.title;
+    $('card-body').textContent=txt;
+    $('card-next-label').textContent=last?'Back to guide':'Next';
+    next.classList.toggle('is-close',last);
+  }
+
+  // about
+  $('about-panel').classList.toggle('open',state.about);
+  $('about-panel').setAttribute('aria-hidden',String(!state.about));
+  $('about-btn').setAttribute('aria-expanded',String(state.about));
+}
+
+/* swap card contents with a short cross-fade, like the hotspot cards */
+function withFade(fn){
+  const card=$('card');
+  if(!card.classList.contains('open')){ fn(); render(); return; }
+  card.classList.add('fading');
+  setTimeout(()=>{ fn(); render(); card.classList.remove('fading'); },200);
+}
+function setMode(i,user){
+  if(i===state.mode && state.obj<0 && state.cardOpen) return;
+  withFade(()=>{ state.mode=i; state.obj=-1; state.cardOpen=true; state.about=false; });
+  if(user) history.replaceState(null,'','?mode='+i);
+}
+function openObj(i){ withFade(()=>{ state.obj=i; state.cardOpen=true; state.about=false; }); }
+
+$('card-next').addEventListener('click',()=>{
+  const n=SECTIONS[state.mode].items.length;
+  if(state.obj<0) openObj(0);
+  else if(state.obj<n-1) openObj(state.obj+1);
+  else withFade(()=>{ state.obj=-1; });
+});
+$('card-close').addEventListener('click',()=>{
+  if(state.obj>=0) withFade(()=>{ state.obj=-1; });
+  else { state.cardOpen=false; render(); }
+});
+$('about-btn').addEventListener('click',()=>{ state.about=!state.about; render(); });
+$('about-panel-close').addEventListener('click',()=>{ state.about=false; render(); });
+$('wordmark').addEventListener('click',()=>setMode(0,true));
+document.querySelector('.mapwrap').addEventListener('click',()=>{ if(state.obj>=0) withFade(()=>{ state.obj=-1; }); });
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){ if(state.about){state.about=false;render();} else if(state.obj>=0) withFade(()=>{state.obj=-1;}); }
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){ const d=e.key==='ArrowDown'?1:-1; setMode((state.mode+d+3)%3,true); }
+});
+
+let rz; addEventListener('resize',()=>{
+  document.body.classList.add('no-anim'); render();
+  clearTimeout(rz); rz=setTimeout(()=>document.body.classList.remove('no-anim'),120);
+});
+
+/* first paint without the slide, then let things animate */
+document.body.classList.add('no-anim');
+render();
+requestAnimationFrame(()=>requestAnimationFrame(()=>document.body.classList.remove('no-anim')));
+</script>
+</body>
+</html>
